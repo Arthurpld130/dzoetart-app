@@ -8,7 +8,8 @@ const nomMoisCourt = (m) => ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', '
 import { Icone, EnTete, Feuille, Segments, Puces, useToast } from '../ui.jsx'
 
 export const CATEGORIES = ['Courses', 'Logement', 'Transport', 'Abonnements', 'Loisirs', 'Santé', 'Sport', 'Épargne', 'Autre']
-export const TYPES = [['depense', 'Dépense'], ['entree', 'Entrée'], ['dette', 'Dette'], ['remboursement', 'Rembours.']]
+export const CATEGORIES_ENTREES = ['Rémunération / salaire', 'Primes de course', 'Sponsoring', 'Académie', 'Aides et bourses', 'Remboursements reçus', 'Autres entrées']
+export const TYPES = [['depense', 'Dépense'], ['entree', 'Entrée'], ['remboursement', 'Rembourser']]
 export const SIGNE = { depense: -1, remboursement: -1, entree: 1, dette: 0 }
 
 function Resume({ r }) {
@@ -21,6 +22,8 @@ function Resume({ r }) {
       <div className="grille2">
         <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Après débits à venir</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.solde_a_venir)}</p></div>
         <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Épargne</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.epargne)}</p></div>
+        {Number(r.a_recevoir) > 0 && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>À recevoir</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.a_recevoir)}</p></div>}
+        {Number(r.dettes) > 0 && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Dettes</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.dettes)}</p></div>}
       </div>
     </section>
   )
@@ -54,13 +57,15 @@ function BudgetZoe() {
 function BudgetArthur({ membre }) {
   const [mois, setMois] = useState(aujourdhui().slice(0, 7))
   const { data } = useDonnees(async () => {
-    const [r, ops, depart, env] = await Promise.all([
+    const [r, ops, depart, env, epargne, dettes] = await Promise.all([
       sb.rpc('budget_resume').then(ok),
       sb.from('budget_operations').select('*').order('jour').order('created_at').then(ok),
       sb.from('budget_depart').select('*').eq('id', 1).single().then(ok),
       sb.from('budget_enveloppes').select('*').then(ok),
+      sb.from('budget_epargne').select('*').order('montant', { ascending: false }).then(ok),
+      sb.from('budget_dettes_suivi').select('*').order('created_at').then(ok),
     ])
-    return { r, ops, depart, env }
+    return { r, ops, depart, env, epargne, dettes }
   }, [])
 
   const debut = mois + '-01'
@@ -75,7 +80,7 @@ function BudgetArthur({ membre }) {
     const totalDep = depMois.reduce((s, o) => s + Number(o.montant), 0)
     const parts = CATEGORIES_DEPENSES.map((c) => ({ nom: c, valeur: depMois.filter((o) => (CATEGORIES_DEPENSES.includes(o.categorie) ? o.categorie : 'Autre') === c).reduce((s, o) => s + Number(o.montant), 0) }))
       .filter((p) => p.valeur > 0)
-    const entMois = duMois.filter((o) => o.type === 'entree').reduce((s, o) => s + Number(o.montant), 0)
+    const entMois = duMois.filter((o) => o.type === 'entree' && o.statut === 'debite').reduce((s, o) => s + Number(o.montant), 0)
 
     // Solde jour par jour depuis le départ (opérations débitées), sur 90 jours au plus.
     const delta = {}
@@ -96,13 +101,14 @@ function BudgetArthur({ membre }) {
       const o = data.ops.filter((x) => x.jour.slice(0, 7) === m)
       moisListe.push({
         nom: nomMoisCourt(m), nomLong: fmtMois(m + '-01'),
-        entrees: o.filter((x) => x.type === 'entree').reduce((s, x) => s + Number(x.montant), 0),
+        entrees: o.filter((x) => x.type === 'entree' && x.statut === 'debite').reduce((s, x) => s + Number(x.montant), 0),
         depenses: o.filter((x) => x.type === 'depense' && x.categorie !== 'Épargne').reduce((s, x) => s + Number(x.montant), 0),
       })
     }
     const jauges = data.env.filter((e) => Number(e.montant) > 0).sort((a, b) => CATEGORIES_DEPENSES.indexOf(a.categorie) - CATEGORIES_DEPENSES.indexOf(b.categorie))
       .map((e) => ({ nom: e.categorie, prevu: Number(e.montant), reel: depMois.filter((o) => o.categorie === e.categorie).reduce((s, o) => s + Number(o.montant), 0) }))
-    return { duMois: [...duMois].reverse(), totalDep, parts, entMois, courbe, moisListe, jauges }
+    const attente = data.ops.filter((o) => o.statut === 'a_venir' && o.type === 'entree')
+    return { duMois: [...duMois].reverse(), totalDep, parts, entMois, courbe, moisListe, jauges, attente }
   }, [data, debut, fin, auj])
 
   if (!vue) return <><EnTete titre="Budget" /><p className="vide">Chargement…</p></>
@@ -119,7 +125,7 @@ function BudgetArthur({ membre }) {
         <button className="icone-btn" aria-label="Mois suivant" onClick={() => setMois(plusMois(mois, 1))} disabled={mois >= auj.slice(0, 7)}><Icone nom="droite" /></button>
       </div>
       <div className="grille2">
-        <div className="carte pad"><p className="label">Entrées</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{euros(vue.entMois)}</p></div>
+        <div className="carte pad"><p className="label">Entrées reçues</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{euros(vue.entMois)}</p></div>
         <div className="carte pad"><p className="label">Dépenses</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{euros(vue.totalDep)}</p></div>
       </div>
       <section className="carte pad">
@@ -130,6 +136,26 @@ function BudgetArthur({ membre }) {
         <h2 className="label" style={{ margin: '0 0 12px' }}>Budget prévu / dépensé</h2>
         {vue.jauges.length ? <Jauges lignes={vue.jauges} /> : <p className="vide">Aucun budget mensuel fixé.{membre.admin && <> <a href="#/admin">Fixer les budgets</a></>}</p>}
       </section>
+      {vue.attente.length > 0 && (
+        <section className="carte">
+          <h2 className="label">À recevoir · {euros(vue.attente.reduce((s, o) => s + Number(o.montant), 0))}</h2>
+          {vue.attente.map((o) => (
+            <div className="ligne" key={o.id}>
+              <div className="corps"><span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span><span className="sous">{o.categorie} · attendu depuis le {fmtCourt(o.jour)}</span></div>
+              <span style={{ fontWeight: 600 }}>{euros(o.montant)}</span>
+            </div>
+          ))}
+        </section>
+      )}
+      {data.dettes.some((d) => Number(d.restant) > 0) && <CarteDettes dettes={data.dettes} />}
+      {data.epargne.length > 0 && (
+        <section className="carte">
+          <h2 className="label">Épargne · {euros(data.r.epargne)}</h2>
+          {data.epargne.map((e) => (
+            <div className="ligne" key={e.compte} style={{ minHeight: 44 }}><span style={{ flex: 1 }}>{e.compte}</span><span>{euros(e.montant)}</span></div>
+          ))}
+        </section>
+      )}
       <section className="carte pad">
         <h2 className="label" style={{ margin: '0 0 12px' }}>Évolution du solde</h2>
         {vue.courbe.length > 1 ? <Courbe points={vue.courbe} libelle="Évolution du solde du compte" /> : <p className="vide">La courbe apparaît après le premier jour de suivi.</p>}
@@ -156,7 +182,7 @@ function BudgetArthur({ membre }) {
   )
 }
 
-export function FormOperation({ op, onFermer, onFini }) {
+export function FormOperation({ op, dettes = [], onFermer, onFini }) {
   const toast = useToast()
   const [type, setType] = useState(op.type || 'depense')
   const [montant, setMontant] = useState(op.montant ? String(op.montant).replace('.', ',') : '')
@@ -164,12 +190,14 @@ export function FormOperation({ op, onFermer, onFini }) {
   const [jour, setJour] = useState(op.jour || aujourdhui())
   const [statut, setStatut] = useState(op.statut || 'debite')
   const [libelle, setLibelle] = useState(op.libelle || '')
+  const actives = dettes.filter((d) => Number(d.restant) > 0 || d.id === op.dette_id)
+  const [detteId, setDetteId] = useState(op.dette_id || actives[0]?.id || '')
   const valeur = Number(montant.replace(/\s/g, '').replace(',', '.'))
 
   async function enregistrer(e) {
     e.preventDefault()
     if (!(valeur > 0)) return
-    const ligne = { type, montant: valeur, categorie: type === 'entree' ? (categorie === 'Courses' ? 'Revenus' : categorie) : type === 'dette' || type === 'remboursement' ? 'Dettes' : categorie, jour, statut, libelle: libelle.trim() }
+    const ligne = { type, montant: valeur, categorie: type === 'depense' ? categorie : type === 'entree' ? (CATEGORIES_ENTREES.includes(categorie) ? categorie : CATEGORIES_ENTREES[0]) : 'Dettes', jour, statut: type === 'dette' ? 'debite' : statut, libelle: libelle.trim() || (type === 'remboursement' ? (dettes.find((d) => d.id === detteId)?.nom || '') : ''), dette_id: type === 'remboursement' ? (detteId || null) : null }
     try {
       if (op.id) ok(await sb.from('budget_operations').update(ligne).eq('id', op.id))
       else ok(await sb.from('budget_operations').insert(ligne))
@@ -190,9 +218,15 @@ export function FormOperation({ op, onFermer, onFini }) {
           <div className="montant"><input id="montant" inputMode="decimal" placeholder="0,00" value={montant} onChange={(e) => setMontant(e.target.value.replace(/[^\d,.\s]/g, ''))} autoFocus={!op.id} /><span>€</span></div>
         </div>
         {type === 'depense' && <div className="champ"><span>Catégorie</span><Puces label="Catégorie" options={CATEGORIES.map((c) => [c, c])} valeur={categorie} onChange={setCategorie} /></div>}
-        {type === 'entree' && <div className="champ"><span>Catégorie</span><Puces label="Catégorie" options={['Revenus', 'Remboursement reçu', 'Autre'].map((c) => [c, c])} valeur={categorie === 'Courses' ? 'Revenus' : categorie} onChange={setCategorie} /></div>}
+        {type === 'entree' && <div className="champ"><span>Catégorie</span><Puces label="Catégorie" options={CATEGORIES_ENTREES.map((c) => [c, c])} valeur={CATEGORIES_ENTREES.includes(categorie) ? categorie : CATEGORIES_ENTREES[0]} onChange={setCategorie} /></div>}
         {type === 'dette' && <p className="sous" style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Une nouvelle dette augmente le « reste à rembourser » sans toucher au solde.</p>}
-        {type === 'remboursement' && <p className="sous" style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Un remboursement sort du compte et diminue le « reste à rembourser ».</p>}
+        {type === 'remboursement' && (actives.length ? (
+          <div className="champ"><span>Dette remboursée</span>
+            <select className="saisie" value={detteId} onChange={(e) => setDetteId(e.target.value)}>
+              {actives.map((d) => <option key={d.id} value={d.id}>{d.nom} · {d.creancier} · reste {euros(d.restant)}</option>)}
+            </select>
+          </div>
+        ) : <p className="sous" style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Aucune dette en cours. Le remboursement sort du compte.</p>)}
         <div className="carte">
           <div className="ligne"><label htmlFor="jour" style={{ flex: 1 }}>Date</label><input id="jour" type="date" value={jour} onChange={(e) => setJour(e.target.value)} style={{ border: 0, background: 'transparent', textAlign: 'right' }} /></div>
           {type !== 'dette' && (
@@ -234,5 +268,44 @@ export function FormDepart({ depart, onFermer, onFini }) {
         <button className="btn">Enregistrer</button>
       </form>
     </Feuille>
+  )
+}
+
+export function CarteDettes({ dettes, onRembourser, onModifier }) {
+  const actives = dettes.filter((d) => Number(d.restant) > 0)
+  const soldees = dettes.filter((d) => Number(d.restant) <= 0)
+  const total = actives.reduce((s, d) => s + Number(d.restant), 0)
+  const Ligne = ({ d }) => {
+    const pct = Number(d.total) > 0 ? Math.min(Number(d.rembourse_total) / Number(d.total), 1) : 1
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '10px 0', borderBottom: '1px solid var(--gris-clair)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
+          <button type="button" onClick={onModifier ? () => onModifier(d) : undefined} disabled={!onModifier} style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', fontSize: 15, color: 'inherit' }}>
+            {d.nom} <span style={{ fontSize: 12, color: 'var(--gris)' }}>· {d.creancier}</span>
+          </button>
+          <strong style={{ whiteSpace: 'nowrap' }}>{Number(d.restant) > 0 ? euros(d.restant) : 'Soldée'}</strong>
+        </div>
+        <div style={{ height: 8, borderRadius: 4, background: 'var(--gris-clair)', overflow: 'hidden' }}>
+          <div style={{ width: `${pct * 100}%`, height: '100%', borderRadius: 4, background: 'var(--vert)' }} />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gris)' }}>
+          <span>{Math.round(pct * 100)} % remboursé sur {euros(d.total)}</span>
+          {onRembourser && Number(d.restant) > 0 && <button type="button" className="lien-btn" style={{ minHeight: 24 }} onClick={() => onRembourser(d)}>Rembourser</button>}
+        </div>
+      </div>
+    )
+  }
+  return (
+    <section className="carte">
+      <h2 className="label">Dettes en cours · {euros(total)}</h2>
+      {actives.length === 0 && <p className="vide">Aucune dette en cours.</p>}
+      {actives.map((d) => <Ligne key={d.id} d={d} />)}
+      {onModifier && soldees.length > 0 && (
+        <>
+          <h2 className="label" style={{ marginTop: 12 }}>Soldées</h2>
+          {soldees.map((d) => <Ligne key={d.id} d={d} />)}
+        </>
+      )}
+    </section>
   )
 }
