@@ -1,0 +1,7 @@
+#!/bin/sh
+# Teste la migration sur une base Postgres locale jetable : ./supabase/test/run.sh "psql -h <hôte> -U postgres"
+set -e
+PSQL=${1:-psql}
+DIR=$(dirname "$0")
+$PSQL -q -c "drop database if exists dzoetart_test" -c "create database dzoetart_test"
+$PSQL -q -d dzoetart_test -v ON_ERROR_STOP=1 -f "$DIR/00_harness.sql" -f "$DIR/../migrations/001_foyer.sql" -f "$DIR/10_tests.sql"
