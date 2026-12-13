@@ -1,11 +1,15 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
-import { aujourdhui, fmtMois, fmtCourt, euros } from '../lib/dates.js'
+import { aujourdhui, plusJours, fmtMois, fmtCourt, euros } from '../lib/dates.js'
+import { Anneau, Courbe, BarresMois, Jauges, CATEGORIES_DEPENSES, couleurCategorie } from '../charts.jsx'
+
+const plusMois = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
+const nomMoisCourt = (m) => ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][Number(m.slice(5, 7)) - 1]
 import { Icone, EnTete, Feuille, Segments, Puces, useToast } from '../ui.jsx'
 
-const CATEGORIES = ['Courses', 'Logement', 'Transport', 'Abonnements', 'Loisirs', 'Santé', 'Sport', 'Épargne', 'Autre']
-const TYPES = [['depense', 'Dépense'], ['entree', 'Entrée'], ['dette', 'Dette'], ['remboursement', 'Rembours.']]
-const SIGNE = { depense: -1, remboursement: -1, entree: 1, dette: 0 }
+export const CATEGORIES = ['Courses', 'Logement', 'Transport', 'Abonnements', 'Loisirs', 'Santé', 'Sport', 'Épargne', 'Autre']
+export const TYPES = [['depense', 'Dépense'], ['entree', 'Entrée'], ['dette', 'Dette'], ['remboursement', 'Rembours.']]
+export const SIGNE = { depense: -1, remboursement: -1, entree: 1, dette: 0 }
 
 function Resume({ r }) {
   return (
@@ -24,7 +28,7 @@ function Resume({ r }) {
 
 export default function Budget({ membre }) {
   if (membre.role !== 'arthur') return <BudgetZoe />
-  return <BudgetArthur />
+  return <BudgetArthur membre={membre} />
 }
 
 function BudgetZoe() {
@@ -47,60 +51,112 @@ function BudgetZoe() {
   )
 }
 
-function BudgetArthur() {
-  const toast = useToast()
-  const [saisie, setSaisie] = useState(null)
-  const [reglages, setReglages] = useState(false)
-  const debutMois = aujourdhui().slice(0, 8) + '01'
-  const { data, recharger } = useDonnees(async () => {
-    const [r, ops, depart] = await Promise.all([
+function BudgetArthur({ membre }) {
+  const [mois, setMois] = useState(aujourdhui().slice(0, 7))
+  const { data } = useDonnees(async () => {
+    const [r, ops, depart, env] = await Promise.all([
       sb.rpc('budget_resume').then(ok),
-      sb.from('budget_operations').select('*').gte('jour', debutMois).order('jour', { ascending: false }).order('created_at', { ascending: false }).then(ok),
+      sb.from('budget_operations').select('*').order('jour').order('created_at').then(ok),
       sb.from('budget_depart').select('*').eq('id', 1).single().then(ok),
+      sb.from('budget_enveloppes').select('*').then(ok),
     ])
-    return { r, ops, depart }
-  }, [debutMois])
+    return { r, ops, depart, env }
+  }, [])
 
-  if (!data) return <><EnTete titre="Budget" /><p className="vide">Chargement…</p></>
-  const parCat = CATEGORIES.map((c) => [c, data.ops.filter((o) => o.type === 'depense' && o.categorie === c).reduce((s, o) => s + Number(o.montant), 0)]).filter(([, v]) => v > 0)
+  const debut = mois + '-01'
+  const fin = plusMois(mois, 1) + '-01'
+  const auj = aujourdhui()
+
+  const vue = useMemo(() => {
+    if (!data) return null
+    const ops = data.ops.filter((o) => o.jour >= data.depart.date_depart)
+    const duMois = data.ops.filter((o) => o.jour >= debut && o.jour < fin)
+    const depMois = duMois.filter((o) => o.type === 'depense' && o.categorie !== 'Épargne')
+    const totalDep = depMois.reduce((s, o) => s + Number(o.montant), 0)
+    const parts = CATEGORIES_DEPENSES.map((c) => ({ nom: c, valeur: depMois.filter((o) => (CATEGORIES_DEPENSES.includes(o.categorie) ? o.categorie : 'Autre') === c).reduce((s, o) => s + Number(o.montant), 0) }))
+      .filter((p) => p.valeur > 0)
+    const entMois = duMois.filter((o) => o.type === 'entree').reduce((s, o) => s + Number(o.montant), 0)
+
+    // Solde jour par jour depuis le départ (opérations débitées), sur 90 jours au plus.
+    const delta = {}
+    for (const o of ops) if (o.statut === 'debite') delta[o.jour] = (delta[o.jour] || 0) + SIGNE[o.type] * Number(o.montant)
+    let solde = Number(data.depart.solde_depart)
+    const points = []
+    for (let j = data.depart.date_depart; j <= auj; j = plusJours(j, 1)) {
+      solde += delta[j] || 0
+      points.push({ x: j, y: Math.round(solde * 100) / 100, etiquette: fmtCourt(j).replace(/^\S+ /, ''), etiquetteLongue: fmtCourt(j) })
+    }
+    const courbe = points.slice(-90)
+
+    // Entrées / dépenses sur les 6 derniers mois (depuis le départ).
+    const moisListe = []
+    for (let k = 5; k >= 0; k--) {
+      const m = plusMois(auj.slice(0, 7), -k)
+      if (plusMois(m, 1) + '-01' <= data.depart.date_depart) continue
+      const o = data.ops.filter((x) => x.jour.slice(0, 7) === m)
+      moisListe.push({
+        nom: nomMoisCourt(m), nomLong: fmtMois(m + '-01'),
+        entrees: o.filter((x) => x.type === 'entree').reduce((s, x) => s + Number(x.montant), 0),
+        depenses: o.filter((x) => x.type === 'depense' && x.categorie !== 'Épargne').reduce((s, x) => s + Number(x.montant), 0),
+      })
+    }
+    const jauges = data.env.filter((e) => Number(e.montant) > 0).sort((a, b) => CATEGORIES_DEPENSES.indexOf(a.categorie) - CATEGORIES_DEPENSES.indexOf(b.categorie))
+      .map((e) => ({ nom: e.categorie, prevu: Number(e.montant), reel: depMois.filter((o) => o.categorie === e.categorie).reduce((s, o) => s + Number(o.montant), 0) }))
+    return { duMois: [...duMois].reverse(), totalDep, parts, entMois, courbe, moisListe, jauges }
+  }, [data, debut, fin, auj])
+
+  if (!vue) return <><EnTete titre="Budget" /><p className="vide">Chargement…</p></>
 
   return (
     <>
-      <EnTete surtitre={fmtMois(aujourdhui())} titre="Budget">
-        <button className="icone-btn" aria-label="Point de départ" onClick={() => setReglages(true)}><Icone nom="crayon" /></button>
+      <EnTete surtitre="Suivi du budget" titre="Budget">
+        {membre.admin && <a href="#/admin" className="btn-rond" aria-label="Gérer le budget"><Icone nom="crayon" /></a>}
       </EnTete>
-      <div className="info"><Icone nom="cadenas" taille={16} />Saisie manuelle. Zoé voit seulement le résumé.</div>
       <Resume r={data.r} />
-      <button className="btn" onClick={() => setSaisie({})}><Icone nom="plus" taille={18} />Saisir une opération</button>
-      <section className="carte">
-        <h2 className="label">Dépenses du mois</h2>
-        {parCat.length === 0 && <p className="vide">Aucune dépense ce mois-ci.</p>}
-        {parCat.map(([c, v]) => <div className="ligne" key={c} style={{ minHeight: 44 }}><span style={{ flex: 1 }}>{c}</span><span style={{ color: 'var(--gris)' }}>{euros(v)}</span></div>)}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <button className="icone-btn" aria-label="Mois précédent" onClick={() => setMois(plusMois(mois, -1))}><Icone nom="gauche" /></button>
+        <strong style={{ fontSize: 16 }}>{fmtMois(debut)}</strong>
+        <button className="icone-btn" aria-label="Mois suivant" onClick={() => setMois(plusMois(mois, 1))} disabled={mois >= auj.slice(0, 7)}><Icone nom="droite" /></button>
+      </div>
+      <div className="grille2">
+        <div className="carte pad"><p className="label">Entrées</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{euros(vue.entMois)}</p></div>
+        <div className="carte pad"><p className="label">Dépenses</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{euros(vue.totalDep)}</p></div>
+      </div>
+      <section className="carte pad">
+        <h2 className="label" style={{ margin: '0 0 12px' }}>Dépenses par catégorie</h2>
+        {vue.parts.length ? <Anneau parts={vue.parts} total={vue.totalDep} /> : <p className="vide">Aucune dépense ce mois-ci.</p>}
+      </section>
+      <section className="carte pad">
+        <h2 className="label" style={{ margin: '0 0 12px' }}>Budget prévu / dépensé</h2>
+        {vue.jauges.length ? <Jauges lignes={vue.jauges} /> : <p className="vide">Aucun budget mensuel fixé.{membre.admin && <> <a href="#/admin">Fixer les budgets</a></>}</p>}
+      </section>
+      <section className="carte pad">
+        <h2 className="label" style={{ margin: '0 0 12px' }}>Évolution du solde</h2>
+        {vue.courbe.length > 1 ? <Courbe points={vue.courbe} libelle="Évolution du solde du compte" /> : <p className="vide">La courbe apparaît après le premier jour de suivi.</p>}
+      </section>
+      <section className="carte pad">
+        <h2 className="label" style={{ margin: '0 0 12px' }}>Entrées et dépenses par mois</h2>
+        {vue.moisListe.length ? <BarresMois mois={vue.moisListe} /> : <p className="vide">Pas encore de mois complet.</p>}
       </section>
       <section className="carte">
-        <h2 className="label">Dettes</h2>
-        <div className="ligne" style={{ minHeight: 44 }}><span style={{ flex: 1 }}>Reste à rembourser</span><span style={{ color: 'var(--gris)' }}>{euros(data.r.dettes)}</span></div>
-      </section>
-      <section className="carte">
-        <h2 className="label">Opérations du mois</h2>
-        {data.ops.length === 0 && <p className="vide">Aucune opération.</p>}
-        {data.ops.map((o) => (
-          <button type="button" className="ligne" key={o.id} onClick={() => setSaisie(o)} style={{ width: '100%', background: 'none', borderLeft: 0, borderRight: 0, borderTop: 0, textAlign: 'left', padding: 0 }}>
+        <h2 className="label">Opérations de {fmtMois(debut).toLowerCase()}</h2>
+        {vue.duMois.length === 0 && <p className="vide">Aucune opération.</p>}
+        {vue.duMois.map((o) => (
+          <div className="ligne" key={o.id}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: o.type === 'depense' ? couleurCategorie(o.categorie) : '#CFC9BE', flex: 'none' }} />
             <div className="corps">
               <span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span>
-              <span className="sous">{fmtCourt(o.jour)} · {o.categorie}{o.statut === 'a_venir' ? ' · à venir' : ''}{o.type === 'dette' ? ' · dette' : ''}</span>
+              <span className="sous">{fmtCourt(o.jour)} · {o.categorie}{o.statut === 'a_venir' ? ' · à venir' : ''}</span>
             </div>
             <span style={{ fontWeight: 600, color: SIGNE[o.type] > 0 ? 'var(--vert)' : 'var(--encre)' }}>{SIGNE[o.type] > 0 ? '+' : SIGNE[o.type] < 0 ? '−' : ''}{euros(o.montant)}</span>
-          </button>
+          </div>
         ))}
       </section>
-      {saisie && <FormOperation op={saisie} onFermer={() => setSaisie(null)} onFini={() => { setSaisie(null); recharger(); toast('Opération enregistrée') }} />}
-      {reglages && <FormDepart depart={data.depart} onFermer={() => setReglages(false)} onFini={() => { setReglages(false); recharger() }} />}
     </>
   )
 }
 
-function FormOperation({ op, onFermer, onFini }) {
+export function FormOperation({ op, onFermer, onFini }) {
   const toast = useToast()
   const [type, setType] = useState(op.type || 'depense')
   const [montant, setMontant] = useState(op.montant ? String(op.montant).replace('.', ',') : '')
@@ -154,7 +210,7 @@ function FormOperation({ op, onFermer, onFini }) {
   )
 }
 
-function FormDepart({ depart, onFermer, onFini }) {
+export function FormDepart({ depart, onFermer, onFini }) {
   const toast = useToast()
   const [f, setF] = useState({ date_depart: depart.date_depart, solde_depart: depart.solde_depart, epargne: depart.epargne, dettes: depart.dettes })
   const champ = (k, l, type = 'number') => (

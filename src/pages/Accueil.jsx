@@ -37,8 +37,8 @@ export default function Accueil({ membre }) {
       </header>
       <div className="photo"><img src="/photo.jpg" alt="Arthur et Zoé" /><span>Arthur &amp; Zoé</span></div>
       <section className="apps" aria-label="Applications">
-        {APPS.map(([r, l, c]) => (
-          <a key={r} href={`#/${r}`}><span style={{ background: c }}><Icone nom={r} taille={30} /></span>{l}</a>
+        {[...APPS, ...(membre.admin ? [['admin', 'Admin budget', '#3F3B35']] : [])].map(([r, l, c]) => (
+          <a key={r} href={`#/${r}`}><span style={{ background: c }}><Icone nom={r === 'admin' ? 'crayon' : r} taille={30} /></span>{l}</a>
         ))}
       </section>
       <a href="#/agenda" className="carte pad" style={{ textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column', gap: 8 }}>
