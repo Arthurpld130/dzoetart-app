@@ -136,7 +136,7 @@ function BudgetArthur({ membre }) {
       </section>
       <section className="carte pad">
         <h2 className="label" style={{ margin: '0 0 12px' }}>Entrées et dépenses par mois</h2>
-        {vue.moisListe.length ? <BarresMois mois={vue.moisListe} /> : <p className="vide">Pas encore de mois complet.</p>}
+        {vue.moisListe.some((m) => m.entrees || m.depenses) ? <BarresMois mois={vue.moisListe} /> : <p className="vide">Le graphique apparaît après tes premières opérations.</p>}
       </section>
       <section className="carte">
         <h2 className="label">Opérations de {fmtMois(debut).toLowerCase()}</h2>
