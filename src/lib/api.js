@@ -4,8 +4,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { useEffect, useState, useCallback } from 'react'
 
-const URL = import.meta.env.VITE_SUPABASE_URL || 'https://__PROJET__.supabase.co'
-const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '__CLE_PUBLISHABLE__'
+const URL = import.meta.env.VITE_SUPABASE_URL || 'https://oxqzsvgjqjbbjxfrlzte.supabase.co'
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_N8tMgVeQ66UfN06mOmxjZA_SXN9RYoQ'
 
 export const sb = createClient(URL, KEY, {
   auth: { flowType: 'implicit', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
