@@ -57,15 +57,16 @@ function BudgetZoe() {
 function BudgetArthur({ membre }) {
   const [mois, setMois] = useState(aujourdhui().slice(0, 7))
   const { data } = useDonnees(async () => {
-    const [r, ops, depart, env, epargne, dettes] = await Promise.all([
+    const [r, ops, depart, env, epargne, dettes, charges] = await Promise.all([
       sb.rpc('budget_resume').then(ok),
       sb.from('budget_operations').select('*').order('jour').order('created_at').then(ok),
       sb.from('budget_depart').select('*').eq('id', 1).single().then(ok),
       sb.from('budget_enveloppes').select('*').then(ok),
       sb.from('budget_epargne').select('*').order('montant', { ascending: false }).then(ok),
       sb.from('budget_dettes_suivi').select('*').order('created_at').then(ok),
+      sb.from('budget_charges').select('*').order('montant', { ascending: false }).then(ok),
     ])
-    return { r, ops, depart, env, epargne, dettes }
+    return { r, ops, depart, env, epargne, dettes, charges }
   }, [])
 
   const debut = mois + '-01'
@@ -76,7 +77,7 @@ function BudgetArthur({ membre }) {
     if (!data) return null
     const ops = data.ops.filter((o) => o.jour >= data.depart.date_depart)
     const duMois = data.ops.filter((o) => o.jour >= debut && o.jour < fin)
-    const depMois = duMois.filter((o) => o.type === 'depense' && o.categorie !== 'Épargne')
+    const depMois = duMois.filter((o) => o.type === 'depense' && o.statut === 'debite' && o.categorie !== 'Épargne')
     const totalDep = depMois.reduce((s, o) => s + Number(o.montant), 0)
     const parts = CATEGORIES_DEPENSES.map((c) => ({ nom: c, valeur: depMois.filter((o) => (CATEGORIES_DEPENSES.includes(o.categorie) ? o.categorie : 'Autre') === c).reduce((s, o) => s + Number(o.montant), 0) }))
       .filter((p) => p.valeur > 0)
@@ -102,7 +103,7 @@ function BudgetArthur({ membre }) {
       moisListe.push({
         nom: nomMoisCourt(m), nomLong: fmtMois(m + '-01'),
         entrees: o.filter((x) => x.type === 'entree' && x.statut === 'debite').reduce((s, x) => s + Number(x.montant), 0),
-        depenses: o.filter((x) => x.type === 'depense' && x.categorie !== 'Épargne').reduce((s, x) => s + Number(x.montant), 0),
+        depenses: o.filter((x) => x.type === 'depense' && x.statut === 'debite' && x.categorie !== 'Épargne').reduce((s, x) => s + Number(x.montant), 0),
       })
     }
     const jauges = data.env.filter((e) => Number(e.montant) > 0).sort((a, b) => CATEGORIES_DEPENSES.indexOf(a.categorie) - CATEGORIES_DEPENSES.indexOf(b.categorie))
@@ -147,6 +148,7 @@ function BudgetArthur({ membre }) {
           ))}
         </section>
       )}
+      {data.charges.length > 0 && <CarteCharges charges={data.charges} ops={data.ops} mois={debut} />}
       {data.dettes.some((d) => Number(d.restant) > 0) && <CarteDettes dettes={data.dettes} />}
       {data.epargne.length > 0 && (
         <section className="carte">
@@ -179,6 +181,43 @@ function BudgetArthur({ membre }) {
         ))}
       </section>
     </>
+  )
+}
+
+// Charges fixes : total mensuel, et pour le mois affiché, état de chaque prélèvement.
+export function CarteCharges({ charges, ops = [], mois, onModifier }) {
+  const actives = charges.filter((c) => c.actif)
+  const total = actives.reduce((s, c) => s + Number(c.montant), 0)
+  const epargne = actives.filter((c) => c.categorie === 'Épargne').reduce((s, c) => s + Number(c.montant), 0)
+  const etat = (c) => {
+    if (!mois) return null
+    const o = ops.find((x) => x.charge_id === c.id && x.charge_mois === mois)
+    return !o ? null : o.statut === 'debite' ? 'payé' : 'à payer'
+  }
+  const quand = (c) => (c.jour_mois ? ` · le ${c.jour_mois === 1 ? '1er' : c.jour_mois}` : '')
+  return (
+    <section className="carte">
+      <h2 className="label">Charges fixes · {euros(total)} / mois</h2>
+      {charges.map((c) => {
+        const e = etat(c)
+        const contenu = (
+          <>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: c.categorie === 'Épargne' ? '#1F6F5C' : couleurCategorie(c.categorie), flex: 'none', opacity: c.actif ? 1 : 0.35 }} />
+            <div className="corps">
+              <span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle}</span>
+              <span className="sous">{c.categorie}{c.actif ? quand(c) : ' · en pause'}{e ? ` · ${e}` : ''}</span>
+            </div>
+            <span style={{ fontWeight: 600, color: c.actif ? undefined : 'var(--gris)' }}>{euros(c.montant)}</span>
+            {onModifier && <Icone nom="crayon" taille={16} />}
+          </>
+        )
+        return onModifier
+          ? <button type="button" className="ligne" key={c.id} onClick={() => onModifier(c)} style={{ width: '100%', background: 'none', borderLeft: 0, borderRight: 0, borderTop: 0, textAlign: 'left', padding: 0 }}>{contenu}</button>
+          : <div className="ligne" key={c.id}>{contenu}</div>
+      })}
+      {epargne > 0 && <div className="ligne"><span style={{ flex: 1, fontSize: 13, color: 'var(--gris)' }}>Dont épargne (reste à toi)</span><span style={{ fontSize: 13, color: 'var(--gris)' }}>{euros(epargne)}</span></div>}
+      <div className="ligne"><strong style={{ flex: 1 }}>Dépenses fixes réelles</strong><strong>{euros(total - epargne)}</strong></div>
+    </section>
   )
 }
 

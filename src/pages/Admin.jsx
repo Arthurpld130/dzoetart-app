@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, fmtMois, fmtCourt, euros } from '../lib/dates.js'
 import { Icone, EnTete, Segments, useToast } from '../ui.jsx'
-import { FormOperation, FormDepart, SIGNE, CarteDettes } from './Budget.jsx'
-import { Feuille } from '../ui.jsx'
+import { FormOperation, FormDepart, SIGNE, CarteDettes, CarteCharges, CATEGORIES } from './Budget.jsx'
+import { Feuille, Puces, Interrupteur } from '../ui.jsx'
 import { CATEGORIES_DEPENSES, couleurCategorie } from '../charts.jsx'
 
 const plusMois = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
@@ -16,9 +16,10 @@ export default function Admin({ membre }) {
   const [depart, setDepart] = useState(false)
   const [env, setEnv] = useState(null)
   const [dette, setDette] = useState(null)
+  const [charge, setCharge] = useState(null)
 
   const { data, recharger } = useDonnees(async () => {
-    const [ops, dep, enveloppes, r, attente, epargne, dettes] = await Promise.all([
+    const [ops, dep, enveloppes, r, attente, epargne, dettes, charges, opsCharges] = await Promise.all([
       sb.from('budget_operations').select('*').gte('jour', mois + '-01').lt('jour', plusMois(mois, 1) + '-01').order('jour', { ascending: false }).order('created_at', { ascending: false }).then(ok),
       sb.from('budget_depart').select('*').eq('id', 1).single().then(ok),
       sb.from('budget_enveloppes').select('*').then(ok),
@@ -26,8 +27,10 @@ export default function Admin({ membre }) {
       sb.from('budget_operations').select('*').eq('statut', 'a_venir').order('jour').then(ok),
       sb.from('budget_epargne').select('*').order('compte').then(ok),
       sb.from('budget_dettes_suivi').select('*').order('created_at').then(ok),
+      sb.from('budget_charges').select('*').order('montant', { ascending: false }).then(ok),
+      sb.from('budget_operations').select('id,charge_id,charge_mois,statut').eq('charge_mois', aujourdhui().slice(0, 7) + '-01').then(ok),
     ])
-    return { ops, dep, enveloppes, r, attente, epargne, dettes }
+    return { ops, dep, enveloppes, r, attente, epargne, dettes, charges, opsCharges }
   }, [mois])
 
   if (!membre.admin) return <><EnTete titre="Admin" /><p className="vide">Cette page est réservée à l'administrateur du budget.</p></>
@@ -51,6 +54,13 @@ export default function Admin({ membre }) {
     } catch (e) { toast(message(e)) }
   }
 
+  async function genererCharges() {
+    try {
+      const n = ok(await sb.rpc('budget_generer_charges', { p_mois: aujourdhui().slice(0, 7) + '-01' }))
+      recharger(); toast(n ? `${n} prélèvement${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} en « à venir »` : 'Déjà fait pour ce mois-ci')
+    } catch (e) { toast(message(e)) }
+  }
+
   const totaux = data.ops.reduce((t, o) => { t[o.type] = (t[o.type] || 0) + Number(o.montant); return t }, {})
 
   return (
@@ -59,7 +69,7 @@ export default function Admin({ membre }) {
         <a href="#/budget" className="btn-rond" aria-label="Voir le suivi" style={{ background: '#1B1A18' }}><Icone nom="budget" /></a>
       </EnTete>
       <button className="btn" onClick={() => setSaisie({})}><Icone nom="plus" taille={18} />Saisir une opération</button>
-      <Segments label="Rubrique" options={[['operations', 'Opérations'], ['dettes', 'Dettes'], ['budgets', 'Budgets'], ['depart', 'Départ']]} valeur={onglet} onChange={setOnglet} />
+      <Segments label="Rubrique" options={[['operations', 'Opérations'], ['charges', 'Charges'], ['dettes', 'Dettes'], ['budgets', 'Budgets'], ['depart', 'Départ']]} valeur={onglet} onChange={setOnglet} />
 
       {onglet === 'operations' && (
         <>
@@ -101,6 +111,15 @@ export default function Admin({ membre }) {
               </button>
             ))}
           </section>
+        </>
+      )}
+
+      {onglet === 'charges' && (
+        <>
+          <CarteCharges charges={data.charges} ops={data.opsCharges} mois={aujourdhui().slice(0, 7) + '-01'} onModifier={setCharge} />
+          <button className="btn secondaire" onClick={() => setCharge({})}><Icone nom="plus" taille={18} />Ajouter une charge</button>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Le 1er de chaque mois, les charges actives sont ajoutées en « à venir » et déduites du Solde net prévu. Passe-les en « Payé » dans Opérations quand elles sont prélevées.</p>
+          <button className="btn secondaire" onClick={genererCharges}>Créer les prélèvements de {fmtMois(aujourdhui()).toLowerCase()}</button>
         </>
       )}
 
@@ -149,6 +168,7 @@ export default function Admin({ membre }) {
       )}
 
       {saisie && <FormOperation op={saisie} dettes={data.dettes} onFermer={() => setSaisie(null)} onFini={() => { setSaisie(null); recharger(); toast('Opération enregistrée') }} />}
+      {charge && <FormCharge charge={charge} onFermer={() => setCharge(null)} onFini={(t) => { setCharge(null); recharger(); toast(t) }} />}
       {dette && <FormDette dette={dette} onFermer={() => setDette(null)} onFini={() => { setDette(null); recharger() }} />}
       {depart && <FormDepart depart={data.dep} onFermer={() => setDepart(false)} onFini={() => { setDepart(false); recharger() }} />}
     </>
@@ -225,6 +245,45 @@ function FormDette({ dette, onFermer, onFini }) {
         {champ('notes', 'Notes', { maxLength: 300 })}
         <button className="btn" disabled={!f.nom.trim() || !(n(f.total) > 0)}>Enregistrer</button>
         {dette.id && <button type="button" className="btn danger" onClick={supprimer}>Supprimer la dette</button>}
+      </form>
+    </Feuille>
+  )
+}
+
+function FormCharge({ charge, onFermer, onFini }) {
+  const toast = useToast()
+  const [f, setF] = useState({ libelle: charge.libelle || '', montant: charge.montant != null ? String(charge.montant).replace('.', ',') : '', categorie: charge.categorie || 'Abonnements', jour: charge.jour_mois ? String(charge.jour_mois) : '', actif: charge.actif ?? true })
+  const montant = Number(String(f.montant).replace(/\s/g, '').replace(',', '.')) || 0
+  const jour = Math.round(Number(f.jour))
+  async function enregistrer(e) {
+    e.preventDefault()
+    const ligne = { libelle: f.libelle.trim(), montant, categorie: f.categorie, jour_mois: jour >= 1 && jour <= 31 ? jour : null, actif: f.actif }
+    try {
+      if (charge.id) ok(await sb.from('budget_charges').update(ligne).eq('id', charge.id))
+      else ok(await sb.from('budget_charges').insert(ligne))
+      onFini('Charge enregistrée')
+    } catch (err) { toast(message(err)) }
+  }
+  async function supprimer() {
+    if (!confirm(`Supprimer la charge « ${charge.libelle} » ? Les prélèvements déjà créés restent dans les opérations.`)) return
+    try { ok(await sb.from('budget_charges').delete().eq('id', charge.id)); onFini('Charge supprimée') } catch (err) { toast(message(err)) }
+  }
+  return (
+    <Feuille titre={charge.id ? 'Modifier la charge' : 'Nouvelle charge fixe'} onFermer={onFermer}>
+      <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <label className="champ"><span>Charge</span><input className="saisie" value={f.libelle} onChange={(e) => setF({ ...f, libelle: e.target.value })} placeholder="Ex. Abonnement salle" maxLength={80} /></label>
+        <div className="grille2">
+          <label className="champ"><span>Montant par mois (€)</span><input className="saisie" inputMode="decimal" value={f.montant} onChange={(e) => setF({ ...f, montant: e.target.value.replace(/[^\d,.\s]/g, '') })} /></label>
+          <label className="champ"><span>Jour du prélèvement</span><input className="saisie" inputMode="numeric" value={f.jour} onChange={(e) => setF({ ...f, jour: e.target.value.replace(/\D/g, '').slice(0, 2) })} placeholder="1 à 31" /></label>
+        </div>
+        <div className="champ"><span>Catégorie</span><Puces label="Catégorie" options={CATEGORIES.map((c) => [c, c])} valeur={f.categorie} onChange={(c) => setF({ ...f, categorie: c })} /></div>
+        <div className="ligne" style={{ borderBottom: 0 }}>
+          <span style={{ flex: 1, fontSize: 15 }}>Active</span>
+          <Interrupteur label="Charge active" actif={f.actif} onChange={(v) => setF({ ...f, actif: v })} />
+        </div>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Une charge en pause n'est plus ajoutée chaque mois. Sans jour précisé, elle est comptée le 1er.</p>
+        <button className="btn" disabled={!f.libelle.trim() || !(montant > 0)}>Enregistrer</button>
+        {charge.id && <button type="button" className="btn danger" onClick={supprimer}>Supprimer la charge</button>}
       </form>
     </Feuille>
   )

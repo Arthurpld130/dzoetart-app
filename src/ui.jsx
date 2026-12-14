@@ -49,7 +49,7 @@ export function Interrupteur({ actif, onChange, label }) {
 
 export function Segments({ options, valeur, onChange, label }) {
   return (
-    <div className="seg" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div className={options.length > 4 ? 'seg defile' : 'seg'} role="group" aria-label={label} style={options.length > 4 ? undefined : { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map(([v, l]) => <button type="button" key={v} aria-pressed={valeur === v} onClick={() => onChange(v)}>{l}</button>)}
     </div>
   )

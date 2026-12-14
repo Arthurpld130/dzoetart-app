@@ -66,6 +66,9 @@ h1.titre { margin: 2px 0 0; font-family: var(--titre); font-weight: 800; font-si
 .seg { display: grid; gap: 4px; background: #E9E5DD; border-radius: 14px; padding: 4px; }
 .seg button { min-height: 40px; border-radius: 10px; border: 0; background: transparent; font-weight: 600; font-size: 14px; }
 .seg button[aria-pressed='true'] { background: #fff; }
+.seg.defile { display: flex; overflow-x: auto; scrollbar-width: none; }
+.seg.defile::-webkit-scrollbar { display: none; }
+.seg.defile button { flex: 1 0 auto; padding: 0 5px; font-size: 12.5px; }
 .puces { display: flex; gap: 8px; flex-wrap: wrap; }
 .puce { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--bord); background: #fff; font-weight: 600; font-size: 13px; }
 .puce[aria-pressed='true'] { background: var(--encre); border-color: var(--encre); color: #fff; }
