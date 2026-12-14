@@ -20,7 +20,7 @@ export default function Admin({ membre }) {
 
   const { data, recharger } = useDonnees(async () => {
     const [ops, dep, enveloppes, r, attente, epargne, dettes, charges, opsCharges] = await Promise.all([
-      sb.from('budget_operations').select('*').gte('jour', mois + '-01').lt('jour', plusMois(mois, 1) + '-01').order('jour', { ascending: false }).order('created_at', { ascending: false }).then(ok),
+      sb.from('budget_operations').select('*').eq('statut', 'debite').gte('jour', mois + '-01').lt('jour', plusMois(mois, 1) + '-01').order('jour', { ascending: false }).order('created_at', { ascending: false }).then(ok),
       sb.from('budget_depart').select('*').eq('id', 1).single().then(ok),
       sb.from('budget_enveloppes').select('*').then(ok),
       sb.rpc('budget_resume').then(ok),

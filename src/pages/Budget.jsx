@@ -109,7 +109,7 @@ function BudgetArthur({ membre }) {
     const jauges = data.env.filter((e) => Number(e.montant) > 0).sort((a, b) => CATEGORIES_DEPENSES.indexOf(a.categorie) - CATEGORIES_DEPENSES.indexOf(b.categorie))
       .map((e) => ({ nom: e.categorie, prevu: Number(e.montant), reel: depMois.filter((o) => o.categorie === e.categorie).reduce((s, o) => s + Number(o.montant), 0) }))
     const attente = data.ops.filter((o) => o.statut === 'a_venir' && o.type === 'entree')
-    return { duMois: [...duMois].reverse(), totalDep, parts, entMois, courbe, moisListe, jauges, attente }
+    return { duMois: duMois.filter((o) => o.statut === 'debite').reverse(), totalDep, parts, entMois, courbe, moisListe, jauges, attente }
   }, [data, debut, fin, auj])
 
   if (!vue) return <><EnTete titre="Budget" /><p className="vide">Chargement…</p></>
