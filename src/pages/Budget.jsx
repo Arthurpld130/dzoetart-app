@@ -20,7 +20,7 @@ function Resume({ r }) {
         <p className={`gros${r.solde < 0 ? ' negatif' : ''}`} style={r.solde < 0 ? { color: '#FCA5A5' } : undefined}>{euros(r.solde)}</p>
       </div>
       <div className="grille2">
-        <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Après débits à venir</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.solde_a_venir)}</p></div>
+        <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Après à venir et dettes</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.solde_a_venir)}</p></div>
         <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Épargne</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.epargne)}</p></div>
         {Number(r.a_recevoir) > 0 && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>À recevoir</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.a_recevoir)}</p></div>}
         {Number(r.dettes) > 0 && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Dettes</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.dettes)}</p></div>}
@@ -236,7 +236,7 @@ export function FormOperation({ op, dettes = [], onFermer, onFini }) {
           )}
           <div className="ligne"><label htmlFor="libelle" style={{ flex: 1 }}>Libellé</label><input id="libelle" value={libelle} onChange={(e) => setLibelle(e.target.value)} placeholder="Ex. Carrefour" maxLength={120} style={{ border: 0, background: 'transparent', textAlign: 'right', width: 180 }} /></div>
         </div>
-        {type !== 'dette' && <p className="sous" style={{ margin: 0, fontSize: 12, color: 'var(--gris)', textAlign: 'center' }}>« À venir » compte dans le solde après débits à venir, pas dans le solde actuel.</p>}
+        {type !== 'dette' && <p className="sous" style={{ margin: 0, fontSize: 12, color: 'var(--gris)', textAlign: 'center' }}>« À venir » compte dans le solde « après à venir et dettes », pas dans le solde actuel.</p>}
         <button className="btn" disabled={!(valeur > 0)}>Enregistrer</button>
         {op.id && <button type="button" className="btn danger" onClick={supprimer}>Supprimer l'opération</button>}
       </form>

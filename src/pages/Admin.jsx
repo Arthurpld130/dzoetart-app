@@ -140,7 +140,7 @@ export default function Admin({ membre }) {
           </section>
           <section className="carte">
             <div className="ligne"><span style={{ flex: 1 }}>Solde actuel calculé</span><strong>{euros(data.r.solde)}</strong></div>
-            <div className="ligne"><span style={{ flex: 1 }}>Après débits à venir</span><strong>{euros(data.r.solde_a_venir)}</strong></div>
+            <div className="ligne"><span style={{ flex: 1 }}>Après à venir et dettes</span><strong>{euros(data.r.solde_a_venir)}</strong></div>
           </section>
           <Epargne key={JSON.stringify(data.epargne)} comptes={data.epargne} onFini={recharger} />
           <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Une fois par semaine, compare le solde calculé avec ton appli Société Générale. S'il y a un écart, une opération manque.</p>
