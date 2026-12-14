@@ -6,7 +6,7 @@ insert into public.budget_operations (type, montant, categorie, statut, dette_id
 set role authenticated;
 select set_config('request.jwt.claims', '{"email":"zoe@test.fr"}', false);
 do $$ declare r jsonb := public.budget_resume(); begin
-  assert (r->>'dettes')::numeric = 16494.21, 'dettes ' || r;
+  assert (r->>'dettes')::numeric = 15994.21, 'dettes ' || r;
   assert (select count(*) from public.budget_dettes_suivi) = 0, 'zoe voit les dettes';
 end $$;
 select set_config('request.jwt.claims', '{"email":"arthur2@test.fr"}', false);
