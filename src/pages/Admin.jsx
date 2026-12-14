@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, fmtMois, fmtCourt, euros } from '../lib/dates.js'
 import { Icone, EnTete, Segments, useToast } from '../ui.jsx'
-import { FormOperation, FormDepart, SIGNE, CarteDettes, CarteCharges, CATEGORIES } from './Budget.jsx'
+import { FormOperation, FormDepart, SIGNE, CarteDettes, CarteCharges, CATEGORIES, CATEGORIES_ENTREES } from './Budget.jsx'
 import { Feuille, Puces, Interrupteur } from '../ui.jsx'
 import { CATEGORIES_DEPENSES, couleurCategorie } from '../charts.jsx'
 
@@ -57,7 +57,7 @@ export default function Admin({ membre }) {
   async function genererCharges() {
     try {
       const n = ok(await sb.rpc('budget_generer_charges', { p_mois: aujourdhui().slice(0, 7) + '-01' }))
-      recharger(); toast(n ? `${n} prélèvement${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} en « à venir »` : 'Déjà fait pour ce mois-ci')
+      recharger(); toast(n ? `${n} ligne${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} en « à venir »` : 'Déjà fait pour ce mois-ci')
     } catch (e) { toast(message(e)) }
   }
 
@@ -69,7 +69,7 @@ export default function Admin({ membre }) {
         <a href="#/budget" className="btn-rond" aria-label="Voir le suivi" style={{ background: '#1B1A18' }}><Icone nom="budget" /></a>
       </EnTete>
       <button className="btn" onClick={() => setSaisie({})}><Icone nom="plus" taille={18} />Saisir une opération</button>
-      <Segments label="Rubrique" options={[['operations', 'Opérations'], ['charges', 'Charges'], ['dettes', 'Dettes'], ['budgets', 'Budgets'], ['depart', 'Départ']]} valeur={onglet} onChange={setOnglet} />
+      <Segments label="Rubrique" options={[['operations', 'Opérations'], ['charges', 'Fixes'], ['dettes', 'Dettes'], ['budgets', 'Budgets'], ['depart', 'Départ']]} valeur={onglet} onChange={setOnglet} />
 
       {onglet === 'operations' && (
         <>
@@ -117,9 +117,9 @@ export default function Admin({ membre }) {
       {onglet === 'charges' && (
         <>
           <CarteCharges charges={data.charges} ops={data.opsCharges} mois={aujourdhui().slice(0, 7) + '-01'} onModifier={setCharge} />
-          <button className="btn secondaire" onClick={() => setCharge({})}><Icone nom="plus" taille={18} />Ajouter une charge</button>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Le 1er de chaque mois, les charges actives sont ajoutées en « à venir » et déduites du Solde net prévu. Passe-les en « Payé » dans Opérations quand elles sont prélevées.</p>
-          <button className="btn secondaire" onClick={genererCharges}>Créer les prélèvements de {fmtMois(aujourdhui()).toLowerCase()}</button>
+          <button className="btn secondaire" onClick={() => setCharge({})}><Icone nom="plus" taille={18} />Ajouter un revenu ou une charge</button>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Le 1er de chaque mois, les revenus et charges actifs sont ajoutés en « à venir » et comptés dans le Solde net prévu. Passe-les en « Reçu » ou « Payé » dans Opérations quand ils passent sur ton compte.</p>
+          <button className="btn secondaire" onClick={genererCharges}>Créer les fixes de {fmtMois(aujourdhui()).toLowerCase()}</button>
         </>
       )}
 
@@ -252,38 +252,39 @@ function FormDette({ dette, onFermer, onFini }) {
 
 function FormCharge({ charge, onFermer, onFini }) {
   const toast = useToast()
-  const [f, setF] = useState({ libelle: charge.libelle || '', montant: charge.montant != null ? String(charge.montant).replace('.', ',') : '', categorie: charge.categorie || 'Abonnements', jour: charge.jour_mois ? String(charge.jour_mois) : '', actif: charge.actif ?? true })
+  const [f, setF] = useState({ type: charge.type || 'depense', libelle: charge.libelle || '', montant: charge.montant != null ? String(charge.montant).replace('.', ',') : '', categorie: charge.categorie || 'Abonnements', jour: charge.jour_mois ? String(charge.jour_mois) : '', actif: charge.actif ?? true })
   const montant = Number(String(f.montant).replace(/\s/g, '').replace(',', '.')) || 0
   const jour = Math.round(Number(f.jour))
   async function enregistrer(e) {
     e.preventDefault()
-    const ligne = { libelle: f.libelle.trim(), montant, categorie: f.categorie, jour_mois: jour >= 1 && jour <= 31 ? jour : null, actif: f.actif }
+    const ligne = { type: f.type, libelle: f.libelle.trim(), montant, categorie: f.categorie, jour_mois: jour >= 1 && jour <= 31 ? jour : null, actif: f.actif }
     try {
       if (charge.id) ok(await sb.from('budget_charges').update(ligne).eq('id', charge.id))
       else ok(await sb.from('budget_charges').insert(ligne))
-      onFini('Charge enregistrée')
+      onFini('Enregistré')
     } catch (err) { toast(message(err)) }
   }
   async function supprimer() {
-    if (!confirm(`Supprimer la charge « ${charge.libelle} » ? Les prélèvements déjà créés restent dans les opérations.`)) return
-    try { ok(await sb.from('budget_charges').delete().eq('id', charge.id)); onFini('Charge supprimée') } catch (err) { toast(message(err)) }
+    if (!confirm(`Supprimer « ${charge.libelle} » ? Les prélèvements déjà créés restent dans les opérations.`)) return
+    try { ok(await sb.from('budget_charges').delete().eq('id', charge.id)); onFini('Supprimé') } catch (err) { toast(message(err)) }
   }
   return (
-    <Feuille titre={charge.id ? 'Modifier la charge' : 'Nouvelle charge fixe'} onFermer={onFermer}>
+    <Feuille titre={charge.id ? (f.type === 'entree' ? 'Modifier le revenu' : 'Modifier la charge') : 'Nouveau fixe mensuel'} onFermer={onFermer}>
       <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <label className="champ"><span>Charge</span><input className="saisie" value={f.libelle} onChange={(e) => setF({ ...f, libelle: e.target.value })} placeholder="Ex. Abonnement salle" maxLength={80} /></label>
+        <Segments label="Type" options={[['depense', 'Charge'], ['entree', 'Revenu']]} valeur={f.type} onChange={(t) => setF({ ...f, type: t, categorie: t === 'entree' ? CATEGORIES_ENTREES[0] : 'Abonnements' })} />
+        <label className="champ"><span>{f.type === 'entree' ? 'Revenu' : 'Charge'}</span><input className="saisie" value={f.libelle} onChange={(e) => setF({ ...f, libelle: e.target.value })} placeholder="Ex. Abonnement salle" maxLength={80} /></label>
         <div className="grille2">
           <label className="champ"><span>Montant par mois (€)</span><input className="saisie" inputMode="decimal" value={f.montant} onChange={(e) => setF({ ...f, montant: e.target.value.replace(/[^\d,.\s]/g, '') })} /></label>
-          <label className="champ"><span>Jour du prélèvement</span><input className="saisie" inputMode="numeric" value={f.jour} onChange={(e) => setF({ ...f, jour: e.target.value.replace(/\D/g, '').slice(0, 2) })} placeholder="1 à 31" /></label>
+          <label className="champ"><span>{f.type === 'entree' ? "Jour d'arrivée" : 'Jour du prélèvement'}</span><input className="saisie" inputMode="numeric" value={f.jour} onChange={(e) => setF({ ...f, jour: e.target.value.replace(/\D/g, '').slice(0, 2) })} placeholder="1 à 31" /></label>
         </div>
-        <div className="champ"><span>Catégorie</span><Puces label="Catégorie" options={CATEGORIES.map((c) => [c, c])} valeur={f.categorie} onChange={(c) => setF({ ...f, categorie: c })} /></div>
+        <div className="champ"><span>Catégorie</span><Puces label="Catégorie" options={(f.type === 'entree' ? CATEGORIES_ENTREES : CATEGORIES).map((c) => [c, c])} valeur={f.categorie} onChange={(c) => setF({ ...f, categorie: c })} /></div>
         <div className="ligne" style={{ borderBottom: 0 }}>
-          <span style={{ flex: 1, fontSize: 15 }}>Active</span>
-          <Interrupteur label="Charge active" actif={f.actif} onChange={(v) => setF({ ...f, actif: v })} />
+          <span style={{ flex: 1, fontSize: 15 }}>Actif</span>
+          <Interrupteur label="Actif" actif={f.actif} onChange={(v) => setF({ ...f, actif: v })} />
         </div>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Une charge en pause n'est plus ajoutée chaque mois. Sans jour précisé, elle est comptée le 1er.</p>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>En pause, la ligne n'est plus ajoutée chaque mois. Sans jour précisé, elle est comptée le 1er.</p>
         <button className="btn" disabled={!f.libelle.trim() || !(montant > 0)}>Enregistrer</button>
-        {charge.id && <button type="button" className="btn danger" onClick={supprimer}>Supprimer la charge</button>}
+        {charge.id && <button type="button" className="btn danger" onClick={supprimer}>Supprimer</button>}
       </form>
     </Feuille>
   )

@@ -184,39 +184,46 @@ function BudgetArthur({ membre }) {
   )
 }
 
-// Charges fixes : total mensuel, et pour le mois affiché, état de chaque prélèvement.
+// Fixes : revenus et charges qui reviennent chaque mois, et pour le mois affiché, état de chaque ligne.
 export function CarteCharges({ charges, ops = [], mois, onModifier }) {
   const actives = charges.filter((c) => c.actif)
-  const total = actives.reduce((s, c) => s + Number(c.montant), 0)
-  const epargne = actives.filter((c) => c.categorie === 'Épargne').reduce((s, c) => s + Number(c.montant), 0)
+  const somme = (l) => l.reduce((s, c) => s + Number(c.montant), 0)
+  const revenus = somme(actives.filter((c) => c.type === 'entree'))
+  const depenses = somme(actives.filter((c) => c.type !== 'entree'))
+  const epargne = somme(actives.filter((c) => c.type !== 'entree' && c.categorie === 'Épargne'))
   const etat = (c) => {
     if (!mois) return null
     const o = ops.find((x) => x.charge_id === c.id && x.charge_mois === mois)
-    return !o ? null : o.statut === 'debite' ? 'payé' : 'à payer'
+    return !o ? null : o.statut === 'debite' ? (c.type === 'entree' ? 'reçu' : 'payé') : (c.type === 'entree' ? 'à recevoir' : 'à payer')
   }
   const quand = (c) => (c.jour_mois ? ` · le ${c.jour_mois === 1 ? '1er' : c.jour_mois}` : '')
+  const ligne = (c) => {
+    const e = etat(c); const entree = c.type === 'entree'
+    const contenu = (
+      <>
+        <span style={{ width: 10, height: 10, borderRadius: 3, background: entree ? '#CFC9BE' : c.categorie === 'Épargne' ? '#1F6F5C' : couleurCategorie(c.categorie), flex: 'none', opacity: c.actif ? 1 : 0.35 }} />
+        <div className="corps">
+          <span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle}</span>
+          <span className="sous">{c.categorie}{c.actif ? quand(c) : ' · en pause'}{e ? ` · ${e}` : ''}</span>
+        </div>
+        <span style={{ fontWeight: 600, color: !c.actif ? 'var(--gris)' : entree ? 'var(--vert)' : undefined }}>{entree ? '+' : '−'}{euros(c.montant)}</span>
+        {onModifier && <Icone nom="crayon" taille={16} />}
+      </>
+    )
+    return onModifier
+      ? <button type="button" className="ligne" key={c.id} onClick={() => onModifier(c)} style={{ width: '100%', background: 'none', borderLeft: 0, borderRight: 0, borderTop: 0, textAlign: 'left', padding: 0 }}>{contenu}</button>
+      : <div className="ligne" key={c.id}>{contenu}</div>
+  }
+  const rev = charges.filter((c) => c.type === 'entree'), dep = charges.filter((c) => c.type !== 'entree')
+  const reste = revenus - depenses
   return (
     <section className="carte">
-      <h2 className="label">Charges fixes · {euros(total)} / mois</h2>
-      {charges.map((c) => {
-        const e = etat(c)
-        const contenu = (
-          <>
-            <span style={{ width: 10, height: 10, borderRadius: 3, background: c.categorie === 'Épargne' ? '#1F6F5C' : couleurCategorie(c.categorie), flex: 'none', opacity: c.actif ? 1 : 0.35 }} />
-            <div className="corps">
-              <span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle}</span>
-              <span className="sous">{c.categorie}{c.actif ? quand(c) : ' · en pause'}{e ? ` · ${e}` : ''}</span>
-            </div>
-            <span style={{ fontWeight: 600, color: c.actif ? undefined : 'var(--gris)' }}>{euros(c.montant)}</span>
-            {onModifier && <Icone nom="crayon" taille={16} />}
-          </>
-        )
-        return onModifier
-          ? <button type="button" className="ligne" key={c.id} onClick={() => onModifier(c)} style={{ width: '100%', background: 'none', borderLeft: 0, borderRight: 0, borderTop: 0, textAlign: 'left', padding: 0 }}>{contenu}</button>
-          : <div className="ligne" key={c.id}>{contenu}</div>
-      })}
+      <h2 className="label">Fixes · chaque mois</h2>
+      {rev.length > 0 && <><p className="label" style={{ margin: '10px 0 0', fontSize: 11 }}>Revenus · {euros(revenus)}</p>{rev.map(ligne)}</>}
+      <p className="label" style={{ margin: '10px 0 0', fontSize: 11 }}>Charges · {euros(depenses)}</p>
+      {dep.map(ligne)}
       {epargne > 0 && <div className="ligne"><span style={{ flex: 1, fontSize: 13, color: 'var(--gris)' }}>Dont épargne (reste à toi)</span><span style={{ fontSize: 13, color: 'var(--gris)' }}>{euros(epargne)}</span></div>}
-      <div className="ligne"><strong style={{ flex: 1 }}>Dépenses fixes réelles</strong><strong>{euros(total - epargne)}</strong></div>
+      {rev.length > 0 && <div className="ligne"><strong style={{ flex: 1 }}>Reste après les fixes</strong><strong style={{ color: reste < 0 ? '#B42318' : undefined }}>{euros(reste)}</strong></div>}
     </section>
   )
 }
