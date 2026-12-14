@@ -55,8 +55,10 @@ function BudgetZoe() {
 }
 
 function BudgetArthur({ membre }) {
+  const toast = useToast()
   const [mois, setMois] = useState(aujourdhui().slice(0, 7))
-  const { data } = useDonnees(async () => {
+  const [reglement, setReglement] = useState(null)
+  const { data, recharger } = useDonnees(async () => {
     const [r, ops, depart, env, epargne, dettes, charges] = await Promise.all([
       sb.rpc('budget_resume').then(ok),
       sb.from('budget_operations').select('*').order('jour').order('created_at').then(ok),
@@ -144,11 +146,12 @@ function BudgetArthur({ membre }) {
             <div className="ligne" key={o.id}>
               <div className="corps"><span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span><span className="sous">{o.categorie} · attendu depuis le {fmtCourt(o.jour)}</span></div>
               <span style={{ fontWeight: 600 }}>{euros(o.montant)}</span>
+              {membre.admin && <button type="button" className="puce" style={{ minHeight: 34, padding: '0 10px' }} onClick={() => setReglement({ op: o })}>Reçu</button>}
             </div>
           ))}
         </section>
       )}
-      {data.charges.length > 0 && <CarteCharges charges={data.charges} ops={data.ops} mois={debut} />}
+      {data.charges.length > 0 && <CarteCharges charges={data.charges} ops={data.ops} mois={debut} onRegler={membre.admin ? (charge, op) => setReglement(op ? { op } : { charge, mois: debut }) : undefined} />}
       {data.dettes.some((d) => Number(d.restant) > 0) && <CarteDettes dettes={data.dettes} />}
       {data.epargne.length > 0 && (
         <section className="carte">
@@ -180,39 +183,41 @@ function BudgetArthur({ membre }) {
           </div>
         ))}
       </section>
+      {reglement && <FormReglement {...reglement} onFermer={() => setReglement(null)} onFini={(t) => { setReglement(null); recharger(); toast(t) }} />}
     </>
   )
 }
 
 // Fixes : revenus et charges qui reviennent chaque mois, et pour le mois affiché, état de chaque ligne.
-export function CarteCharges({ charges, ops = [], mois, onModifier }) {
+// onRegler(charge, op) ouvre la saisie « Reçu / Payé » ; onModifier(charge) ouvre la fiche de la ligne.
+export function CarteCharges({ charges, ops = [], mois, onModifier, onRegler }) {
   const actives = charges.filter((c) => c.actif)
   const somme = (l) => l.reduce((s, c) => s + Number(c.montant), 0)
   const revenus = somme(actives.filter((c) => c.type === 'entree'))
   const depenses = somme(actives.filter((c) => c.type !== 'entree'))
   const epargne = somme(actives.filter((c) => c.type !== 'entree' && c.categorie === 'Épargne'))
-  const etat = (c) => {
-    if (!mois) return null
-    const o = ops.find((x) => x.charge_id === c.id && x.charge_mois === mois)
-    return !o ? null : o.statut === 'debite' ? (c.type === 'entree' ? 'reçu' : 'payé') : (c.type === 'entree' ? 'à recevoir' : 'à payer')
-  }
   const quand = (c) => (c.jour_mois ? ` · le ${c.jour_mois === 1 ? '1er' : c.jour_mois}` : '')
   const ligne = (c) => {
-    const e = etat(c); const entree = c.type === 'entree'
-    const contenu = (
+    const entree = c.type === 'entree'
+    const op = mois ? ops.find((x) => x.charge_id === c.id && x.charge_mois === mois) : null
+    const regle = op?.statut === 'debite'
+    const etat = regle ? ` · ${entree ? 'reçu' : 'payé'} le ${fmtCourt(op.jour).replace(/^\S+ /, '')}` : ''
+    const infos = (
       <>
-        <span style={{ width: 10, height: 10, borderRadius: 3, background: entree ? '#CFC9BE' : c.categorie === 'Épargne' ? '#1F6F5C' : couleurCategorie(c.categorie), flex: 'none', opacity: c.actif ? 1 : 0.35 }} />
-        <div className="corps">
-          <span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle}</span>
-          <span className="sous">{c.categorie}{c.actif ? quand(c) : ' · en pause'}{e ? ` · ${e}` : ''}</span>
-        </div>
-        <span style={{ fontWeight: 600, color: !c.actif ? 'var(--gris)' : entree ? 'var(--vert)' : undefined }}>{entree ? '+' : '−'}{euros(c.montant)}</span>
-        {onModifier && <Icone nom="crayon" taille={16} />}
+        <span className="sous">{c.categorie}{c.actif ? quand(c) : ' · en pause'}</span>
+        {etat && <span className="sous" style={{ color: 'var(--vert)', fontWeight: 600 }}>{etat.slice(3)}</span>}
       </>
     )
-    return onModifier
-      ? <button type="button" className="ligne" key={c.id} onClick={() => onModifier(c)} style={{ width: '100%', background: 'none', borderLeft: 0, borderRight: 0, borderTop: 0, textAlign: 'left', padding: 0 }}>{contenu}</button>
-      : <div className="ligne" key={c.id}>{contenu}</div>
+    return (
+      <div className="ligne" key={c.id}>
+        <span style={{ width: 10, height: 10, borderRadius: 3, background: entree ? '#CFC9BE' : c.categorie === 'Épargne' ? '#1F6F5C' : couleurCategorie(c.categorie), flex: 'none', opacity: c.actif ? 1 : 0.35 }} />
+        {onModifier
+          ? <button type="button" className="corps" onClick={() => onModifier(c)} style={{ background: 'none', border: 0, padding: '6px 0', textAlign: 'left' }}><span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle} <Icone nom="crayon" taille={13} /></span>{infos}</button>
+          : <div className="corps"><span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle}</span>{infos}</div>}
+        <span style={{ fontWeight: 600, color: !c.actif ? 'var(--gris)' : entree ? 'var(--vert)' : undefined }}>{entree ? '+' : '−'}{euros(c.montant)}</span>
+        {onRegler && c.actif && !regle && <button type="button" className="puce" style={{ minHeight: 34, padding: '0 10px' }} onClick={() => onRegler(c, op)}>{entree ? 'Reçu' : 'Payé'}</button>}
+      </div>
+    )
   }
   const rev = charges.filter((c) => c.type === 'entree'), dep = charges.filter((c) => c.type !== 'entree')
   const reste = revenus - depenses
@@ -225,6 +230,38 @@ export function CarteCharges({ charges, ops = [], mois, onModifier }) {
       {epargne > 0 && <div className="ligne"><span style={{ flex: 1, fontSize: 13, color: 'var(--gris)' }}>Dont épargne (reste à toi)</span><span style={{ fontSize: 13, color: 'var(--gris)' }}>{euros(epargne)}</span></div>}
       {rev.length > 0 && <div className="ligne"><strong style={{ flex: 1 }}>Reste après les fixes</strong><strong style={{ color: reste < 0 ? '#B42318' : undefined }}>{euros(reste)}</strong></div>}
     </section>
+  )
+}
+
+// « Reçu » / « Payé » : date réelle du paiement (et montant réel). Sur une opération à venir, ou pour une ligne fixe
+// pas encore créée ce mois-là (l'opération est alors créée directement comme passée).
+export function FormReglement({ op, charge, mois, onFermer, onFini }) {
+  const toast = useToast()
+  const entree = (op?.type || charge?.type) === 'entree'
+  const [jour, setJour] = useState(aujourdhui())
+  const [montant, setMontant] = useState(String(op?.montant ?? charge?.montant ?? '').replace('.', ','))
+  const valeur = Number(montant.replace(/\s/g, '').replace(',', '.'))
+  async function enregistrer(e) {
+    e.preventDefault()
+    if (!(valeur > 0) || !jour) return
+    try {
+      if (op) ok(await sb.from('budget_operations').update({ statut: 'debite', jour, montant: valeur }).eq('id', op.id))
+      else ok(await sb.from('budget_operations').insert({ type: charge.type, montant: valeur, categorie: charge.categorie, jour, statut: 'debite', libelle: charge.libelle, charge_id: charge.id, charge_mois: mois }))
+      onFini(`${op?.libelle || charge?.libelle || 'Opération'} : ${entree ? 'reçu' : 'payé'} le ${fmtCourt(jour).replace(/^\S+ /, '')}`)
+    } catch (err) { toast(message(err)) }
+  }
+  return (
+    <Feuille titre={entree ? 'Marquer comme reçu' : 'Marquer comme payé'} onFermer={onFermer}>
+      <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <p style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{op?.libelle || charge?.libelle || op?.categorie}</p>
+        <div className="grille2">
+          <label className="champ"><span>{entree ? 'Date de réception' : 'Date du paiement'}</span><input className="saisie" type="date" value={jour} max={plusJours(aujourdhui(), 31)} onChange={(e) => setJour(e.target.value)} required /></label>
+          <label className="champ"><span>Montant (€)</span><input className="saisie" inputMode="decimal" value={montant} onChange={(e) => setMontant(e.target.value.replace(/[^\d,.\s]/g, ''))} /></label>
+        </div>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>L'opération passe dans le mois de cette date et compte dans ton solde.</p>
+        <button className="btn" disabled={!(valeur > 0) || !jour}>{entree ? 'Reçu' : 'Payé'}</button>
+      </form>
+    </Feuille>
   )
 }
 

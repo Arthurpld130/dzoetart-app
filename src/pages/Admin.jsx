@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, fmtMois, fmtCourt, euros } from '../lib/dates.js'
 import { Icone, EnTete, Segments, useToast } from '../ui.jsx'
-import { FormOperation, FormDepart, SIGNE, CarteDettes, CarteCharges, CATEGORIES, CATEGORIES_ENTREES } from './Budget.jsx'
+import { FormOperation, FormDepart, SIGNE, CarteDettes, CarteCharges, FormReglement, CATEGORIES, CATEGORIES_ENTREES } from './Budget.jsx'
 import { Feuille, Puces, Interrupteur } from '../ui.jsx'
 import { CATEGORIES_DEPENSES, couleurCategorie } from '../charts.jsx'
 
@@ -17,6 +17,7 @@ export default function Admin({ membre }) {
   const [env, setEnv] = useState(null)
   const [dette, setDette] = useState(null)
   const [charge, setCharge] = useState(null)
+  const [reglement, setReglement] = useState(null)
 
   const { data, recharger } = useDonnees(async () => {
     const [ops, dep, enveloppes, r, attente, epargne, dettes, charges, opsCharges] = await Promise.all([
@@ -28,7 +29,7 @@ export default function Admin({ membre }) {
       sb.from('budget_epargne').select('*').order('compte').then(ok),
       sb.from('budget_dettes_suivi').select('*').order('created_at').then(ok),
       sb.from('budget_charges').select('*').order('montant', { ascending: false }).then(ok),
-      sb.from('budget_operations').select('id,charge_id,charge_mois,statut').eq('charge_mois', aujourdhui().slice(0, 7) + '-01').then(ok),
+      sb.from('budget_operations').select('id,type,libelle,categorie,montant,jour,charge_id,charge_mois,statut').eq('charge_mois', aujourdhui().slice(0, 7) + '-01').then(ok),
     ])
     return { ops, dep, enveloppes, r, attente, epargne, dettes, charges, opsCharges }
   }, [mois])
@@ -47,12 +48,6 @@ export default function Admin({ membre }) {
     } catch (e) { toast(message(e)) }
   }
 
-  async function marquerRecu(o) {
-    try {
-      ok(await sb.from('budget_operations').update({ statut: 'debite', jour: aujourdhui() }).eq('id', o.id))
-      recharger(); toast(`${o.libelle || o.categorie} : ${o.type === 'entree' ? 'reçu' : 'payé'} aujourd'hui`)
-    } catch (e) { toast(message(e)) }
-  }
 
   async function genererCharges() {
     try {
@@ -82,7 +77,7 @@ export default function Admin({ membre }) {
                     <span style={{ fontSize: 15 }}>{o.libelle || o.categorie} · <strong>{euros(o.montant)}</strong></span>
                     <span className="sous">{o.categorie} · depuis le {fmtCourt(o.jour)}</span>
                   </button>
-                  <button type="button" className="puce" style={{ minHeight: 36 }} onClick={() => marquerRecu(o)}>{o.type === 'entree' ? 'Reçu' : 'Payé'}</button>
+                  <button type="button" className="puce" style={{ minHeight: 36 }} onClick={() => setReglement({ op: o })}>{o.type === 'entree' ? 'Reçu' : 'Payé'}</button>
                 </div>
               ))}
             </section>
@@ -116,7 +111,7 @@ export default function Admin({ membre }) {
 
       {onglet === 'charges' && (
         <>
-          <CarteCharges charges={data.charges} ops={data.opsCharges} mois={aujourdhui().slice(0, 7) + '-01'} onModifier={setCharge} />
+          <CarteCharges charges={data.charges} ops={data.opsCharges} mois={aujourdhui().slice(0, 7) + '-01'} onModifier={setCharge} onRegler={(c, op) => setReglement(op ? { op } : { charge: c, mois: aujourdhui().slice(0, 7) + '-01' })} />
           <button className="btn secondaire" onClick={() => setCharge({})}><Icone nom="plus" taille={18} />Ajouter un revenu ou une charge</button>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Le 1er de chaque mois, les revenus et charges actifs sont ajoutés en « à venir » et comptés dans le Solde net prévu. Passe-les en « Reçu » ou « Payé » dans Opérations quand ils passent sur ton compte.</p>
           <button className="btn secondaire" onClick={genererCharges}>Créer les fixes de {fmtMois(aujourdhui()).toLowerCase()}</button>
@@ -168,6 +163,7 @@ export default function Admin({ membre }) {
       )}
 
       {saisie && <FormOperation op={saisie} dettes={data.dettes} onFermer={() => setSaisie(null)} onFini={() => { setSaisie(null); recharger(); toast('Opération enregistrée') }} />}
+      {reglement && <FormReglement {...reglement} onFermer={() => setReglement(null)} onFini={(t) => { setReglement(null); recharger(); toast(t) }} />}
       {charge && <FormCharge charge={charge} onFermer={() => setCharge(null)} onFini={(t) => { setCharge(null); recharger(); toast(t) }} />}
       {dette && <FormDette dette={dette} onFermer={() => setDette(null)} onFini={() => { setDette(null); recharger() }} />}
       {depart && <FormDepart depart={data.dep} onFermer={() => setDepart(false)} onFini={() => { setDepart(false); recharger() }} />}
