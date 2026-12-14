@@ -50,6 +50,7 @@ export default function Taches() {
       <Case cochee={fait(t, j)} onClick={() => basculer(t, j)} label={`Cocher ${t.titre}`} />
       <button type="button" onClick={() => setEdition(t)} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 0, padding: '6px 0', display: 'flex', flexDirection: 'column', gap: 1 }}>
         <span className={fait(t, j) ? 'barre' : ''} style={{ fontSize: 15 }}>{t.titre}</span>
+        {t.description && <span style={{ fontSize: 13, color: '#3F3B35', whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{t.description}</span>}
         <span className="sous">{sous}</span>
       </button>
       <Pastille pour={t.pour} />
@@ -87,6 +88,7 @@ export default function Taches() {
 export function FormTache({ tache, onFermer, onFini }) {
   const toast = useToast()
   const [titre, setTitre] = useState(tache.titre || '')
+  const [description, setDescription] = useState(tache.description || '')
   const [pour, setPour] = useState(tache.pour || 'deux')
   const [recurrence, setRecurrence] = useState(tache.recurrence || 'aucune')
   const [jour, setJour] = useState(tache.jour || (tache.id ? '' : aujourdhui()))
@@ -99,7 +101,7 @@ export function FormTache({ tache, onFermer, onFini }) {
     if (!titre.trim()) return
     setOccupe(true)
     const ligne = {
-      titre: titre.trim(), pour, recurrence,
+      titre: titre.trim(), description: description.trim(), pour, recurrence,
       jour: recurrence === 'aucune' ? (jour || null) : null,
       jours: recurrence === 'jours' ? jours : [],
       jour_mois: recurrence === 'mensuel' ? Number(jourMois) : null,
@@ -120,6 +122,9 @@ export function FormTache({ tache, onFermer, onFini }) {
       <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <label className="champ"><span>Tâche</span>
           <input className="saisie" value={titre} onChange={(e) => setTitre(e.target.value)} maxLength={200} autoFocus={!tache.id} placeholder="Ex. Sortir les poubelles" />
+        </label>
+        <label className="champ"><span>Description (facultatif)</span>
+          <textarea className="saisie" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} placeholder="Détails, adresse, ce qu'il faut prévoir…" rows={3} />
         </label>
         <div className="champ"><span>Pour qui</span><Segments label="Pour qui" options={POUR} valeur={pour} onChange={setPour} /></div>
         <div className="champ"><span>Quand</span><Puces label="Fréquence" options={FREQ} valeur={recurrence} onChange={setRecurrence} /></div>
