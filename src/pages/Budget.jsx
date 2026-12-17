@@ -122,11 +122,6 @@ function BudgetArthur({ membre }) {
         {membre.admin && <a href="#/admin" className="btn-rond" aria-label="Gérer le budget"><Icone nom="crayon" /></a>}
       </EnTete>
       <Resume r={data.r} avecNet={false} />
-      <section className="carte pad">
-        <p className="label">Solde net prévu</p>
-        <p style={{ margin: '4px 0 2px', fontSize: 26, fontWeight: 700, color: Number(data.r.solde_a_venir) < 0 ? '#B42318' : undefined }}>{euros(data.r.solde_a_venir)}</p>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Solde actuel + à recevoir − dettes − charges à venir</p>
-      </section>
       {data.epargne.length > 0 && (
         <section className="carte">
           <h2 className="label">Épargne · {euros(data.r.epargne)}</h2>
@@ -180,6 +175,11 @@ function BudgetArthur({ membre }) {
         </section>
       )}
       {data.dettes.some((d) => Number(d.restant) > 0) && <CarteDettes dettes={data.dettes} />}
+      <section className="carte pad">
+        <p className="label">Solde net prévu</p>
+        <p style={{ margin: '4px 0 2px', fontSize: 26, fontWeight: 700, color: Number(data.r.solde_a_venir) < 0 ? '#B42318' : undefined }}>{euros(data.r.solde_a_venir)}</p>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Solde actuel + à recevoir − dettes − charges à venir</p>
+      </section>
       <section className="carte pad">
         <h2 className="label" style={{ margin: '0 0 12px' }}>Évolution du solde</h2>
         {vue.courbe.length > 1 ? <Courbe points={vue.courbe} libelle="Évolution du solde du compte" /> : <p className="vide">La courbe apparaît après le premier jour de suivi.</p>}
