@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useLayoutEffect } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, fmtMois, fmtCourt, euros } from '../lib/dates.js'
 import { Anneau, Courbe, BarresMois, Jauges, CATEGORIES_DEPENSES, couleurCategorie } from '../charts.jsx'
@@ -58,6 +58,14 @@ function BudgetArthur({ membre }) {
   const toast = useToast()
   const [mois, setMois] = useState(aujourdhui().slice(0, 7))
   const [reglement, setReglement] = useState(null)
+  const [saisie, setSaisie] = useState(false)
+  // Thème Cockpit : la page Budget passe en sombre, le reste de l'app reste clair.
+  useLayoutEffect(() => {
+    document.body.classList.add('cockpit')
+    const meta = document.querySelector('meta[name="theme-color"]'); const avant = meta?.getAttribute('content')
+    meta?.setAttribute('content', '#0F1012')
+    return () => { document.body.classList.remove('cockpit'); if (meta && avant) meta.setAttribute('content', avant) }
+  }, [])
   const { data, recharger } = useDonnees(async () => {
     const [r, ops, depart, env, epargne, dettes, charges] = await Promise.all([
       sb.rpc('budget_resume').then(ok),
@@ -116,79 +124,139 @@ function BudgetArthur({ membre }) {
 
   if (!vue) return <><EnTete titre="Budget" /><p className="vide">Chargement…</p></>
 
+  const r = data.r
+  const fixesRev = data.charges.filter((c) => c.actif && c.type === 'entree').reduce((t, c) => t + Number(c.montant), 0)
+  const fixesDep = data.charges.filter((c) => c.actif && c.type !== 'entree').reduce((t, c) => t + Number(c.montant), 0)
+  const pris = fixesRev > 0 ? Math.min(fixesDep / fixesRev, 1) : null
+  const kpis = [['Épargne', r.epargne, 'var(--vert)'], ['À recevoir', r.a_recevoir, 'var(--bleu)'], ['Dettes', r.dettes, 'var(--orange)']]
+  const kmax = Math.max(...kpis.map((k) => Number(k[1]) || 0), 1)
+  const attenteMax = Math.max(...vue.attente.map((o) => Number(o.montant)), 1)
+  const initiales = (o) => (o.type === 'entree' ? '€' : (o.categorie || '?').slice(0, 2))
+  const teinte = (o) => (o.type === 'entree' ? 'var(--vert)' : o.categorie === 'Épargne' ? 'var(--vert)' : couleurCategorie(o.categorie))
+
   return (
     <>
-      <EnTete surtitre="Suivi du budget" titre="Budget">
-        {membre.admin && <a href="#/admin" className="btn-rond" aria-label="Gérer le budget"><Icone nom="crayon" /></a>}
+      <EnTete surtitre={fmtMois(auj)} titre="Budget">
+        {membre.admin && <button type="button" className="btn-rond" style={{ width: 48, height: 48, borderRadius: 16 }} aria-label="Saisir une opération" onClick={() => setSaisie(true)}><Icone nom="plus" /></button>}
       </EnTete>
-      <Resume r={data.r} avecNet={false} />
+
+      <section className="carte pad" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: 20 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p className="cockpit-kicker">Solde actuel</p>
+          <p className="cockpit-chiffre" style={{ margin: '6px 0 0', fontSize: 38, color: Number(r.solde) < 0 ? 'var(--rouge)' : undefined }}>{euros(r.solde)}</p>
+          {pris != null && <>
+            <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--gris)' }}>Reste du salaire après les fixes</p>
+            <p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 700, color: fixesRev - fixesDep < 0 ? 'var(--rouge)' : 'var(--lime)' }}>{euros(fixesRev - fixesDep)}</p>
+          </>}
+        </div>
+        {pris != null && (
+          <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={`Les charges fixes prennent ${Math.round(pris * 100)} % des revenus fixes`} style={{ flex: 'none' }}>
+            <circle cx="52" cy="52" r="42" fill="none" style={{ stroke: 'var(--gris-clair)' }} strokeWidth="12" />
+            <circle cx="52" cy="52" r="42" fill="none" style={{ stroke: 'var(--lime)' }} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(pris * 263.9).toFixed(1)} 263.9`} transform="rotate(-90 52 52)" />
+            <text x="52" y="50" textAnchor="middle" fontSize="20" fontWeight="700" style={{ fill: 'var(--encre)' }}>{Math.round(pris * 100)} %</text>
+            <text x="52" y="67" textAnchor="middle" fontSize="10" style={{ fill: 'var(--gris)' }}>du salaire</text>
+          </svg>
+        )}
+      </section>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+        {kpis.map(([nom, v, c]) => (
+          <div key={nom} className="carte" style={{ padding: 12, borderRadius: 16 }}>
+            <p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>{nom}</p>
+            <p style={{ margin: '4px 0 0', fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap' }}>{euros(Math.round(Number(v) || 0)).replace(',00', '')}</p>
+            <div className="jauge" style={{ marginTop: 8, height: 4 }}><span style={{ width: `${Math.max(((Number(v) || 0) / kmax) * 100, 2)}%`, background: c }} /></div>
+          </div>
+        ))}
+      </div>
+
       {data.epargne.length > 0 && (
         <section className="carte">
-          <h2 className="label">Épargne · {euros(data.r.epargne)}</h2>
+          <h2 className="cockpit-kicker" style={{ margin: '10px 0 2px' }}>Épargne</h2>
           {data.epargne.map((e) => (
-            <div className="ligne" key={e.compte} style={{ minHeight: 44 }}><span style={{ flex: 1 }}>{e.compte}</span><span>{euros(e.montant)}</span></div>
+            <div className="ligne" key={e.compte} style={{ minHeight: 44 }}><span style={{ flex: 1 }}>{e.compte}</span><span style={{ fontWeight: 600 }}>{euros(e.montant)}</span></div>
           ))}
         </section>
       )}
+
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <button className="icone-btn" aria-label="Mois précédent" onClick={() => setMois(plusMois(mois, -1))}><Icone nom="gauche" /></button>
         <strong style={{ fontSize: 16 }}>{fmtMois(debut)}</strong>
-        <button className="icone-btn" aria-label="Mois suivant" onClick={() => setMois(plusMois(mois, 1))} disabled={mois >= auj.slice(0, 7)}><Icone nom="droite" /></button>
+        <button className="icone-btn" aria-label="Mois suivant" onClick={() => setMois(plusMois(mois, 1))} disabled={mois >= auj.slice(0, 7)} style={{ opacity: mois >= auj.slice(0, 7) ? 0.35 : 1 }}><Icone nom="droite" /></button>
       </div>
-      <div className="grille2">
-        <div className="carte pad"><p className="label">Entrées reçues</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{euros(vue.entMois)}</p></div>
-        <div className="carte pad"><p className="label">Dépenses</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{euros(vue.totalDep)}</p></div>
+      <div className="grille2" style={{ gap: 8 }}>
+        <div className="carte pad" style={{ borderRadius: 16 }}><p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>Entrées reçues</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700, color: 'var(--vert)' }}>+{euros(vue.entMois)}</p></div>
+        <div className="carte pad" style={{ borderRadius: 16 }}><p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>Dépenses</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>−{euros(vue.totalDep)}</p></div>
       </div>
+
       <section className="carte">
-        <h2 className="label">Opérations de {fmtMois(debut).toLowerCase()}</h2>
+        <h2 className="cockpit-kicker" style={{ margin: '10px 0 2px' }}>Opérations de {fmtMois(debut).toLowerCase()}</h2>
         {vue.duMois.length === 0 && <p className="vide">Aucune opération.</p>}
         {vue.duMois.map((o) => (
-          <div className="ligne" key={o.id}>
-            <span style={{ width: 10, height: 10, borderRadius: 3, background: o.type === 'depense' ? couleurCategorie(o.categorie) : '#CFC9BE', flex: 'none' }} />
+          <div className="ligne" key={o.id} style={{ minHeight: 54 }}>
+            <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 10, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: teinte(o), background: `color-mix(in srgb, ${teinte(o)} 18%, transparent)` }}>{initiales(o)}</span>
             <div className="corps">
               <span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span>
-              <span className="sous">{fmtCourt(o.jour)} · {o.categorie}{o.statut === 'a_venir' ? ' · à venir' : ''}</span>
+              <span className="sous">{fmtCourt(o.jour)} · {o.categorie}</span>
             </div>
-            <span style={{ fontWeight: 600, color: SIGNE[o.type] > 0 ? 'var(--vert)' : 'var(--encre)' }}>{SIGNE[o.type] > 0 ? '+' : SIGNE[o.type] < 0 ? '−' : ''}{euros(o.montant)}</span>
+            <span style={{ fontWeight: 700, color: SIGNE[o.type] > 0 ? 'var(--vert)' : 'var(--encre)' }}>{SIGNE[o.type] > 0 ? '+' : SIGNE[o.type] < 0 ? '−' : ''}{euros(o.montant)}</span>
           </div>
         ))}
       </section>
+
       <section className="carte pad">
-        <h2 className="label" style={{ margin: '0 0 12px' }}>Dépenses par catégorie</h2>
-        {vue.parts.length ? <Anneau parts={vue.parts} total={vue.totalDep} /> : <p className="vide">Aucune dépense ce mois-ci.</p>}
+        <h2 className="cockpit-kicker" style={{ margin: '0 0 12px' }}>Dépenses par catégorie</h2>
+        {vue.parts.length === 0 ? <p className="vide">Aucune dépense ce mois-ci.</p> : <>
+          <div style={{ display: 'flex', height: 14, gap: 2, borderRadius: 7, overflow: 'hidden' }} role="img" aria-label={vue.parts.map((p) => `${p.nom} ${Math.round((p.valeur / vue.totalDep) * 100)} %`).join(', ')}>
+            {vue.parts.map((p) => <div key={p.nom} style={{ width: `${(p.valeur / vue.totalDep) * 100}%`, background: couleurCategorie(p.nom) }} />)}
+          </div>
+          <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px', fontSize: 13 }}>
+            {vue.parts.map((p) => (
+              <span key={p.nom} style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: couleurCategorie(p.nom), flex: 'none' }} />{p.nom} · {euros(p.valeur).replace(',00', '')}</span>
+            ))}
+          </div>
+        </>}
       </section>
       {vue.jauges.length > 0 && <section className="carte pad">
-        <h2 className="label" style={{ margin: '0 0 12px' }}>Budget prévu / dépensé</h2>
+        <h2 className="cockpit-kicker" style={{ margin: '0 0 12px' }}>Budget prévu / dépensé</h2>
         <Jauges lignes={vue.jauges} />
       </section>}
+
       {data.charges.length > 0 && <CarteCharges charges={data.charges} ops={data.ops} mois={debut} onRegler={membre.admin ? (charge, op) => setReglement(op ? { op } : { charge, mois: debut }) : undefined} />}
+
       {vue.attente.length > 0 && (
-        <section className="carte">
-          <h2 className="label">À recevoir · {euros(vue.attente.reduce((s, o) => s + Number(o.montant), 0))}</h2>
+        <section className="carte pad">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 className="cockpit-kicker" style={{ margin: 0 }}>À recevoir</h2><span style={{ fontSize: 13, fontWeight: 700, color: 'var(--bleu)' }}>{euros(vue.attente.reduce((t, o) => t + Number(o.montant), 0))}</span></div>
           {vue.attente.map((o) => (
-            <div className="ligne" key={o.id}>
-              <div className="corps"><span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span><span className="sous">{o.categorie} · attendu depuis le {fmtCourt(o.jour)}</span></div>
-              <span style={{ fontWeight: 600 }}>{euros(o.montant)}</span>
-              {membre.admin && <button type="button" className="puce" style={{ minHeight: 34, padding: '0 10px' }} onClick={() => setReglement({ op: o })}>Reçu</button>}
+            <div key={o.id} style={{ marginTop: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="corps" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}><span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span><span style={{ fontSize: 12, color: 'var(--gris)' }}>{o.categorie} · depuis le {fmtCourt(o.jour)}</span></div>
+                <strong style={{ whiteSpace: 'nowrap' }}>{euros(o.montant)}</strong>
+                {membre.admin && <button type="button" className="puce accent" style={{ minHeight: 36, padding: '0 12px', borderRadius: 10 }} onClick={() => setReglement({ op: o })}>Reçu</button>}
+              </div>
+              <div className="jauge" style={{ marginTop: 6 }}><span style={{ width: `${(Number(o.montant) / attenteMax) * 100}%`, background: 'var(--bleu)' }} /></div>
             </div>
           ))}
         </section>
       )}
+
       {data.dettes.some((d) => Number(d.restant) > 0) && <CarteDettes dettes={data.dettes} />}
-      <section className="carte pad">
-        <p className="label">Solde net prévu</p>
-        <p style={{ margin: '4px 0 2px', fontSize: 26, fontWeight: 700, color: Number(data.r.solde_a_venir) < 0 ? '#B42318' : undefined }}>{euros(data.r.solde_a_venir)}</p>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Solde actuel + à recevoir − dettes − charges à venir</p>
+
+      <section style={{ background: 'var(--lime)', color: '#0F1012', borderRadius: 22, padding: 20 }}>
+        <p className="cockpit-kicker" style={{ color: '#0F1012' }}>Solde net prévu</p>
+        <p className="cockpit-chiffre" style={{ margin: '6px 0 4px', fontSize: 36 }}>{euros(r.solde_a_venir)}</p>
+        <p style={{ margin: 0, fontSize: 13 }}>Solde + à recevoir − dettes − charges à venir</p>
       </section>
+
       <section className="carte pad">
-        <h2 className="label" style={{ margin: '0 0 12px' }}>Évolution du solde</h2>
+        <h2 className="cockpit-kicker" style={{ margin: '0 0 12px' }}>Évolution du solde</h2>
         {vue.courbe.length > 1 ? <Courbe points={vue.courbe} libelle="Évolution du solde du compte" /> : <p className="vide">La courbe apparaît après le premier jour de suivi.</p>}
       </section>
       <section className="carte pad">
-        <h2 className="label" style={{ margin: '0 0 12px' }}>Entrées et dépenses par mois</h2>
+        <h2 className="cockpit-kicker" style={{ margin: '0 0 12px' }}>Entrées et dépenses par mois</h2>
         {vue.moisListe.some((m) => m.entrees || m.depenses) ? <BarresMois mois={vue.moisListe} /> : <p className="vide">Le graphique apparaît après tes premières opérations.</p>}
       </section>
       {reglement && <FormReglement {...reglement} onFermer={() => setReglement(null)} onFini={(t) => { setReglement(null); recharger(); toast(t) }} />}
+      {saisie && <FormOperation op={{}} dettes={data.dettes} onFermer={() => setSaisie(false)} onFini={() => { setSaisie(false); recharger(); toast('Opération enregistrée') }} />}
     </>
   )
 }
@@ -220,7 +288,7 @@ export function CarteCharges({ charges, ops = [], mois, onModifier, onRegler }) 
           ? <button type="button" className="corps" onClick={() => onModifier(c)} style={{ background: 'none', border: 0, padding: '6px 0', textAlign: 'left' }}><span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle} <Icone nom="crayon" taille={13} /></span>{infos}</button>
           : <div className="corps"><span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle}</span>{infos}</div>}
         <span style={{ fontWeight: 600, color: !c.actif ? 'var(--gris)' : entree ? 'var(--vert)' : undefined }}>{entree ? '+' : '−'}{euros(c.montant)}</span>
-        {onRegler && c.actif && !regle && <button type="button" className="puce" style={{ minHeight: 34, padding: '0 10px' }} onClick={() => onRegler(c, op)}>{entree ? 'Reçu' : 'Payé'}</button>}
+        {onRegler && c.actif && !regle && <button type="button" className={entree ? 'puce accent' : 'puce'} style={{ minHeight: 36, padding: '0 12px', borderRadius: 10 }} onClick={() => onRegler(c, op)}>{entree ? 'Reçu' : 'Payé'}</button>}
       </div>
     )
   }
@@ -228,12 +296,16 @@ export function CarteCharges({ charges, ops = [], mois, onModifier, onRegler }) 
   const reste = revenus - depenses
   return (
     <section className="carte">
-      <h2 className="label">Fixes · chaque mois</h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 10 }}><h2 className="label" style={{ margin: 0 }}>Fixes · chaque mois</h2>{rev.length > 0 && <span style={{ fontSize: 13, fontWeight: 700, color: reste < 0 ? 'var(--rouge)' : 'var(--lime, var(--vert))' }}>Reste {euros(reste)}</span>}</div>
+      {rev.length > 0 && <>
+        <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gris)' }}><span>Revenus {euros(revenus)}</span><span>Charges {euros(depenses)}</span></div>
+        <div className="jauge" style={{ marginTop: 6, height: 10, borderRadius: 5 }}><span style={{ width: `${Math.min(depenses / revenus, 1) * 100}%`, background: 'var(--orange, #F47230)' }} /></div>
+      </>}
       {rev.length > 0 && <><p className="label" style={{ margin: '10px 0 0', fontSize: 11 }}>Revenus · {euros(revenus)}</p>{rev.map(ligne)}</>}
       <p className="label" style={{ margin: '10px 0 0', fontSize: 11 }}>Charges · {euros(depenses)}</p>
       {dep.map(ligne)}
       {epargne > 0 && <div className="ligne"><span style={{ flex: 1, fontSize: 13, color: 'var(--gris)' }}>Dont épargne (reste à toi)</span><span style={{ fontSize: 13, color: 'var(--gris)' }}>{euros(epargne)}</span></div>}
-      {rev.length > 0 && <div className="ligne"><strong style={{ flex: 1 }}>Reste après les fixes</strong><strong style={{ color: reste < 0 ? '#B42318' : undefined }}>{euros(reste)}</strong></div>}
+      
     </section>
   )
 }

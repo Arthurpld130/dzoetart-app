@@ -9,9 +9,9 @@ export const couleurCategorie = (c) => PALETTE[Math.max(0, CATEGORIES_DEPENSES.i
 export const SERIE_ENTREES = '#257de0'
 export const SERIE_DEPENSES = '#f47230'
 
-const ENCRE = '#1B1A18'
-const GRIS = '#6B665E'
-const GRILLE = '#EEEAE3'
+const ENCRE = 'var(--encre)'
+const GRIS = 'var(--gris)'
+const GRILLE = 'var(--gris-clair)'
 const arrondi = (v) => euros(Math.round(v)).replace(/,00\s/, ' ')
 const court = (v) => {
   const a = Math.abs(v)
@@ -46,8 +46,8 @@ export function Anneau({ parts, total }) {
           <path key={a.nom} d={a.d} fill={couleurCategorie(a.nom)} opacity={actif == null || actif === i ? 1 : 0.35}
             onMouseEnter={() => setActif(i)} onMouseLeave={() => setActif(null)} onClick={() => setActif(actif === i ? null : i)} style={{ cursor: 'pointer' }} />
         ))}
-        <text x={C} y={C - 4} textAnchor="middle" fontSize="16" fontWeight="700" fill={ENCRE}>{sel ? arrondi(sel.valeur) : arrondi(total)}</text>
-        <text x={C} y={C + 14} textAnchor="middle" fontSize="11" fill={GRIS}>{sel ? sel.nom : 'au total'}</text>
+        <text x={C} y={C - 4} textAnchor="middle" fontSize="16" fontWeight="700" style={{ fill: ENCRE }}>{sel ? arrondi(sel.valeur) : arrondi(total)}</text>
+        <text x={C} y={C + 14} textAnchor="middle" fontSize="11" style={{ fill: GRIS }}>{sel ? sel.nom : 'au total'}</text>
       </svg>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, flex: 1, minWidth: 150, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {parts.map((p, i) => (
@@ -91,25 +91,25 @@ export function Courbe({ points, libelle }) {
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={libelle} onPointerMove={survol} onPointerDown={survol} onPointerLeave={() => setI(null)} style={{ touchAction: 'pan-y', display: 'block' }}>
         {graduations.map((v) => (
           <g key={v}>
-            <line x1={G} x2={W - D} y1={Y(v)} y2={Y(v)} stroke={GRILLE} strokeWidth="1" />
-            <text x={G - 6} y={Y(v) + 4} textAnchor="end" fontSize="10" fill={GRIS}>{court(v)}</text>
+            <line x1={G} x2={W - D} y1={Y(v)} y2={Y(v)} style={{ stroke: GRILLE }} strokeWidth="1" />
+            <text x={G - 6} y={Y(v) + 4} textAnchor="end" fontSize="10" style={{ fill: GRIS }}>{court(v)}</text>
           </g>
         ))}
-        {min < 0 && max > 0 && <line x1={G} x2={W - D} y1={Y(0)} y2={Y(0)} stroke="#B9B3A8" strokeWidth="1" strokeDasharray="3 3" />}
+        {min < 0 && max > 0 && <line x1={G} x2={W - D} y1={Y(0)} y2={Y(0)} style={{ stroke: 'var(--bord)' }} strokeWidth="1" strokeDasharray="3 3" />}
         {etiquettesX.map((k) => (
-          <text key={k} x={X(k)} y={H - 6} textAnchor={k === 0 ? 'start' : k === points.length - 1 ? 'end' : 'middle'} fontSize="10" fill={GRIS}>{points[k].etiquette}</text>
+          <text key={k} x={X(k)} y={H - 6} textAnchor={k === 0 ? 'start' : k === points.length - 1 ? 'end' : 'middle'} fontSize="10" style={{ fill: GRIS }}>{points[k].etiquette}</text>
         ))}
         <path d={d} fill="none" stroke={SERIE_ENTREES} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={X(points.length - 1)} cy={Y(points[points.length - 1].y)} r="4" fill={SERIE_ENTREES} stroke="#fff" strokeWidth="2" />
+        <circle cx={X(points.length - 1)} cy={Y(points[points.length - 1].y)} r="4" fill={SERIE_ENTREES} style={{ stroke: 'var(--carte)' }} strokeWidth="2" />
         {p && (
           <g>
-            <line x1={X(i)} x2={X(i)} y1={Hh} y2={H - B} stroke="#B9B3A8" strokeWidth="1" />
-            <circle cx={X(i)} cy={Y(p.y)} r="5" fill={SERIE_ENTREES} stroke="#fff" strokeWidth="2" />
+            <line x1={X(i)} x2={X(i)} y1={Hh} y2={H - B} style={{ stroke: 'var(--bord)' }} strokeWidth="1" />
+            <circle cx={X(i)} cy={Y(p.y)} r="5" fill={SERIE_ENTREES} style={{ stroke: 'var(--carte)' }} strokeWidth="2" />
           </g>
         )}
       </svg>
       {p && (
-        <div style={{ position: 'absolute', top: 0, left: `${Math.min(Math.max((X(i) / W) * 100, 18), 72)}%`, transform: 'translateX(-50%)', background: ENCRE, color: '#fff', borderRadius: 8, padding: '4px 8px', fontSize: 12, pointerEvents: 'none', whiteSpace: 'nowrap' }}>
+        <div style={{ position: 'absolute', top: 0, left: `${Math.min(Math.max((X(i) / W) * 100, 18), 72)}%`, transform: 'translateX(-50%)', background: ENCRE, color: 'var(--carte)', borderRadius: 8, padding: '4px 8px', fontSize: 12, pointerEvents: 'none', whiteSpace: 'nowrap' }}>
           {p.etiquetteLongue || p.etiquette} · <strong>{euros(p.y)}</strong>
         </div>
       )}
@@ -143,18 +143,18 @@ export function BarresMois({ mois }) {
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Entrées et dépenses par mois" style={{ display: 'block' }}>
         {graduations.map((v) => (
           <g key={v}>
-            <line x1={G} x2={W - D} y1={Y(v)} y2={Y(v)} stroke={GRILLE} strokeWidth="1" />
-            <text x={G - 6} y={Y(v) + 4} textAnchor="end" fontSize="10" fill={GRIS}>{court(v)}</text>
+            <line x1={G} x2={W - D} y1={Y(v)} y2={Y(v)} style={{ stroke: GRILLE }} strokeWidth="1" />
+            <text x={G - 6} y={Y(v) + 4} textAnchor="end" fontSize="10" style={{ fill: GRIS }}>{court(v)}</text>
           </g>
         ))}
         {mois.map((mo, k) => {
           const x0 = G + k * largeurGroupe + (largeurGroupe - (lb * 2 + 2)) / 2
           return (
             <g key={mo.nom} onPointerEnter={() => setI(k)} onPointerLeave={() => setI(null)} onPointerDown={() => setI(i === k ? null : k)} style={{ cursor: 'pointer' }}>
-              <rect x={G + k * largeurGroupe} y={Hh} width={largeurGroupe} height={H - Hh} fill={i === k ? '#F5F3EE' : 'transparent'} />
+              <rect x={G + k * largeurGroupe} y={Hh} width={largeurGroupe} height={H - Hh} style={{ fill: i === k ? 'var(--fond)' : 'transparent' }} />
               {barre(x0, mo.entrees, SERIE_ENTREES, 'e')}
               {barre(x0 + lb + 2, mo.depenses, SERIE_DEPENSES, 'd')}
-              <text x={G + (k + 0.5) * largeurGroupe} y={H - 6} textAnchor="middle" fontSize="10" fill={i === k ? ENCRE : GRIS} fontWeight={i === k ? 700 : 400}>{mo.nom}</text>
+              <text x={G + (k + 0.5) * largeurGroupe} y={H - 6} textAnchor="middle" fontSize="10" style={{ fill: i === k ? ENCRE : GRIS }} fontWeight={i === k ? 700 : 400}>{mo.nom}</text>
             </g>
           )
         })}
@@ -184,7 +184,7 @@ export function Jauges({ lignes }) {
             <div style={{ height: 10, borderRadius: 5, background: GRILLE, overflow: 'hidden' }}>
               <div style={{ width: `${ratio * 100}%`, height: '100%', borderRadius: 5, background: couleurCategorie(l.nom) }} />
             </div>
-            <span style={{ fontSize: 12, color: depasse ? '#B42318' : GRIS, fontWeight: depasse ? 600 : 400 }}>
+            <span style={{ fontSize: 12, color: depasse ? 'var(--rouge)' : GRIS, fontWeight: depasse ? 600 : 400 }}>
               {depasse ? `⚠ Dépassé de ${arrondi(l.reel - l.prevu)}` : `Reste ${arrondi(l.prevu - l.reel)}`}
             </span>
           </div>

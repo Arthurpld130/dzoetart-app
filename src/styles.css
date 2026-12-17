@@ -129,3 +129,35 @@ textarea.saisie { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .connexion .photo { height: 220px; }
 .chargement { min-height: 100dvh; display: flex; align-items: center; justify-content: center; color: var(--gris); }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translateX(-50%); z-index: 60; background: var(--encre); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 40px); }
+
+/* ===== Thème Cockpit (page Budget d'Arthur) : posé sur <body class="cockpit"> tant que la page est ouverte ===== */
+body.cockpit {
+  --fond: #0F1012; --carte: #1A1C20; --encre: #F4F2EE; --gris: #9A9890; --gris-clair: #2A2D33; --bord: #3A3D44;
+  --vert: #3DDC97; --rouge: #FF7A6B; --lime: #C6F432; --bleu: #6EA8FF; --orange: #FF8A5B;
+  color-scheme: dark;
+}
+body.cockpit a, body.cockpit .retour, body.cockpit .lien-btn { color: var(--lime); }
+body.cockpit .sombre { background: var(--carte); color: var(--encre); }
+body.cockpit .sombre .label { color: var(--gris); }
+body.cockpit .btn, body.cockpit .btn-rond { background: var(--lime); color: #0F1012; }
+body.cockpit .btn.secondaire, body.cockpit .btn.danger { background: transparent; color: var(--encre); border-color: var(--bord); }
+body.cockpit .btn.danger { color: var(--rouge); }
+body.cockpit .puce { background: transparent; color: var(--encre); border-color: var(--bord); }
+body.cockpit .puce.accent { border-color: var(--lime); color: var(--lime); }
+body.cockpit .puce[aria-pressed='true'] { background: var(--lime); border-color: var(--lime); color: #0F1012; }
+body.cockpit .saisie { background: #22252A; border-color: var(--bord); }
+body.cockpit .seg { background: #22252A; }
+body.cockpit .seg button[aria-pressed='true'] { background: #34373E; }
+body.cockpit .info { background: #22252A; color: var(--encre); }
+body.cockpit .interrupteur { background: #3A3D44; }
+body.cockpit .icone-btn { background: var(--carte); color: var(--encre); width: 44px; height: 44px; border-radius: 14px; }
+body.cockpit .nav { background: #15171A; border-top-color: #2A2D33; }
+body.cockpit .nav a { color: var(--gris); }
+body.cockpit .nav a[aria-current='page'] { color: var(--lime); }
+body.cockpit .voile { background: rgba(0, 0, 0, 0.6); }
+body.cockpit .toast { background: var(--lime); color: #0F1012; }
+body.cockpit .carte { border-radius: 22px; }
+.cockpit-kicker { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gris); }
+.cockpit-chiffre { font-family: var(--titre); font-weight: 800; letter-spacing: -1px; line-height: 1; }
+.jauge { height: 6px; border-radius: 3px; background: var(--gris-clair); overflow: hidden; }
+.jauge > span { display: block; height: 100%; border-radius: 3px; }
