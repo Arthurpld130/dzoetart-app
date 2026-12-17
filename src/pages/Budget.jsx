@@ -239,7 +239,10 @@ export function FormReglement({ op, charge, mois, onFermer, onFini }) {
   const toast = useToast()
   const entree = (op?.type || charge?.type) === 'entree'
   const [jour, setJour] = useState(aujourdhui())
-  const [montant, setMontant] = useState(String(op?.montant ?? charge?.montant ?? '').replace('.', ','))
+  // Revenu fixe (salaire…) : le montant varie, on le saisit à chaque fois ; le prévu sert de repère.
+  const aSaisir = entree && Boolean(charge || op?.charge_id)
+  const prevu = Number(op?.montant ?? charge?.montant ?? 0)
+  const [montant, setMontant] = useState(aSaisir ? '' : String(op?.montant ?? charge?.montant ?? '').replace('.', ','))
   const valeur = Number(montant.replace(/\s/g, '').replace(',', '.'))
   async function enregistrer(e) {
     e.preventDefault()
@@ -256,9 +259,9 @@ export function FormReglement({ op, charge, mois, onFermer, onFini }) {
         <p style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{op?.libelle || charge?.libelle || op?.categorie}</p>
         <div className="grille2">
           <label className="champ"><span>{entree ? 'Date de réception' : 'Date du paiement'}</span><input className="saisie" type="date" value={jour} max={plusJours(aujourdhui(), 31)} onChange={(e) => setJour(e.target.value)} required /></label>
-          <label className="champ"><span>Montant (€)</span><input className="saisie" inputMode="decimal" value={montant} onChange={(e) => setMontant(e.target.value.replace(/[^\d,.\s]/g, ''))} /></label>
+          <label className="champ"><span>{aSaisir ? 'Montant exact reçu (€)' : 'Montant (€)'}</span><input className="saisie" inputMode="decimal" autoFocus={aSaisir} required placeholder={aSaisir ? `prévu ${euros(prevu)}` : undefined} value={montant} onChange={(e) => setMontant(e.target.value.replace(/[^\d,.\s]/g, ''))} /></label>
         </div>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>L'opération passe dans le mois de cette date et compte dans ton solde.</p>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>{aSaisir ? `Recopie le montant arrivé sur ton compte (prévu : ${euros(prevu)}). ` : ''}L'opération passe dans le mois de cette date et compte dans ton solde.</p>
         <button className="btn" disabled={!(valeur > 0) || !jour}>{entree ? 'Reçu' : 'Payé'}</button>
       </form>
     </Feuille>
