@@ -125,9 +125,11 @@ function BudgetArthur({ membre }) {
   if (!vue) return <><EnTete titre="Budget" /><p className="vide">Chargement…</p></>
 
   const r = data.r
-  const fixesRev = data.charges.filter((c) => c.actif && c.type === 'entree').reduce((t, c) => t + Number(c.montant), 0)
-  const fixesDep = data.charges.filter((c) => c.actif && c.type !== 'entree').reduce((t, c) => t + Number(c.montant), 0)
-  const pris = fixesRev > 0 ? Math.min(fixesDep / fixesRev, 1) : null
+  // Jauge du mois en cours : part des entrées reçues déjà dépensée (opérations débitées, hors épargne).
+  const moisCourant = data.ops.filter((o) => o.statut === 'debite' && o.jour.slice(0, 7) === auj.slice(0, 7))
+  const recuMois = moisCourant.filter((o) => o.type === 'entree').reduce((t, o) => t + Number(o.montant), 0)
+  const depenseMois = moisCourant.filter((o) => o.type === 'depense' && o.categorie !== 'Épargne').reduce((t, o) => t + Number(o.montant), 0)
+  const pris = recuMois > 0 ? depenseMois / recuMois : null
   const kpis = [['Épargne', r.epargne, 'var(--vert)'], ['À recevoir', r.a_recevoir, 'var(--bleu)'], ['Dettes', r.dettes, 'var(--orange)']]
   const kmax = Math.max(...kpis.map((k) => Number(k[1]) || 0), 1)
   const attenteMax = Math.max(...vue.attente.map((o) => Number(o.montant)), 1)
@@ -144,19 +146,13 @@ function BudgetArthur({ membre }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <p className="cockpit-kicker">Solde actuel</p>
           <p className="cockpit-chiffre" style={{ margin: '6px 0 0', fontSize: 38, color: Number(r.solde) < 0 ? 'var(--rouge)' : undefined }}>{euros(r.solde)}</p>
-          {pris != null && <>
-            <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--gris)' }}>Reste du salaire après les fixes</p>
-            <p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 700, color: fixesRev - fixesDep < 0 ? 'var(--rouge)' : 'var(--lime)' }}>{euros(fixesRev - fixesDep)}</p>
-          </>}
         </div>
-        {pris != null && (
-          <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={`Les charges fixes prennent ${Math.round(pris * 100)} % des revenus fixes`} style={{ flex: 'none' }}>
-            <circle cx="52" cy="52" r="42" fill="none" style={{ stroke: 'var(--gris-clair)' }} strokeWidth="12" />
-            <circle cx="52" cy="52" r="42" fill="none" style={{ stroke: 'var(--lime)' }} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(pris * 263.9).toFixed(1)} 263.9`} transform="rotate(-90 52 52)" />
-            <text x="52" y="50" textAnchor="middle" fontSize="20" fontWeight="700" style={{ fill: 'var(--encre)' }}>{Math.round(pris * 100)} %</text>
-            <text x="52" y="67" textAnchor="middle" fontSize="10" style={{ fill: 'var(--gris)' }}>du salaire</text>
-          </svg>
-        )}
+        <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={pris == null ? 'Aucune entrée reçue ce mois-ci' : `${Math.round(pris * 100)} % des entrées du mois déjà dépensés`} style={{ flex: 'none' }}>
+          <circle cx="52" cy="52" r="42" fill="none" style={{ stroke: 'var(--gris-clair)' }} strokeWidth="12" />
+          {pris != null && pris > 0 && <circle cx="52" cy="52" r="42" fill="none" style={{ stroke: pris > 1 ? 'var(--rouge)' : pris > 0.85 ? 'var(--orange)' : 'var(--lime)' }} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(Math.min(pris, 1) * 263.9).toFixed(1)} 263.9`} transform="rotate(-90 52 52)" />}
+          <text x="52" y="50" textAnchor="middle" fontSize="20" fontWeight="700" style={{ fill: 'var(--encre)' }}>{pris == null ? '—' : `${Math.round(pris * 100)} %`}</text>
+          <text x="52" y="67" textAnchor="middle" fontSize="10" style={{ fill: 'var(--gris)' }}>{pris == null ? 'aucune entrée' : 'des entrées'}</text>
+        </svg>
       </section>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
