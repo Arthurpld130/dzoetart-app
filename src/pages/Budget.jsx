@@ -184,8 +184,8 @@ function BudgetArthur({ membre }) {
         <button className="icone-btn" aria-label="Mois suivant" onClick={() => setMois(plusMois(mois, 1))} disabled={mois >= auj.slice(0, 7)} style={{ opacity: mois >= auj.slice(0, 7) ? 0.35 : 1 }}><Icone nom="droite" /></button>
       </div>
       <div className="grille2" style={{ gap: 8 }}>
-        <div className="carte pad" style={{ borderRadius: 16 }}><p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>Entrées reçues</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700, color: 'var(--vert)' }}>+{euros(vue.entMois)}</p></div>
-        <div className="carte pad" style={{ borderRadius: 16 }}><p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>Dépenses</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>−{euros(vue.totalDep)}</p></div>
+        <div className="carte pad" style={{ borderRadius: 16 }}><p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>Entrées reçues</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700, color: vue.entMois ? 'var(--vert)' : undefined }}>{vue.entMois ? '+' : ''}{euros(vue.entMois)}</p></div>
+        <div className="carte pad" style={{ borderRadius: 16 }}><p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>Dépenses</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{vue.totalDep ? '−' : ''}{euros(vue.totalDep)}</p></div>
       </div>
 
       <section className="carte">
