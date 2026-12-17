@@ -12,7 +12,7 @@ export const CATEGORIES_ENTREES = ['Rémunération / salaire', 'Primes de course
 export const TYPES = [['depense', 'Dépense'], ['entree', 'Entrée'], ['remboursement', 'Rembourser']]
 export const SIGNE = { depense: -1, remboursement: -1, entree: 1, dette: 0 }
 
-function Resume({ r }) {
+function Resume({ r, avecNet = true }) {
   return (
     <section className="sombre">
       <div>
@@ -20,7 +20,7 @@ function Resume({ r }) {
         <p className={`gros${r.solde < 0 ? ' negatif' : ''}`} style={r.solde < 0 ? { color: '#FCA5A5' } : undefined}>{euros(r.solde)}</p>
       </div>
       <div className="grille2">
-        <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Solde net prévu</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.solde_a_venir)}</p></div>
+        {avecNet && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Solde net prévu</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.solde_a_venir)}</p></div>}
         <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Épargne</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.epargne)}</p></div>
         {Number(r.a_recevoir) > 0 && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>À recevoir</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.a_recevoir)}</p></div>}
         {Number(r.dettes) > 0 && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Dettes</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.dettes)}</p></div>}
@@ -121,7 +121,20 @@ function BudgetArthur({ membre }) {
       <EnTete surtitre="Suivi du budget" titre="Budget">
         {membre.admin && <a href="#/admin" className="btn-rond" aria-label="Gérer le budget"><Icone nom="crayon" /></a>}
       </EnTete>
-      <Resume r={data.r} />
+      <Resume r={data.r} avecNet={false} />
+      <section className="carte pad">
+        <p className="label">Solde net prévu</p>
+        <p style={{ margin: '4px 0 2px', fontSize: 26, fontWeight: 700, color: Number(data.r.solde_a_venir) < 0 ? '#B42318' : undefined }}>{euros(data.r.solde_a_venir)}</p>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--gris)' }}>Solde actuel + à recevoir − dettes − charges à venir</p>
+      </section>
+      {data.epargne.length > 0 && (
+        <section className="carte">
+          <h2 className="label">Épargne · {euros(data.r.epargne)}</h2>
+          {data.epargne.map((e) => (
+            <div className="ligne" key={e.compte} style={{ minHeight: 44 }}><span style={{ flex: 1 }}>{e.compte}</span><span>{euros(e.montant)}</span></div>
+          ))}
+        </section>
+      )}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <button className="icone-btn" aria-label="Mois précédent" onClick={() => setMois(plusMois(mois, -1))}><Icone nom="gauche" /></button>
         <strong style={{ fontSize: 16 }}>{fmtMois(debut)}</strong>
@@ -131,44 +144,6 @@ function BudgetArthur({ membre }) {
         <div className="carte pad"><p className="label">Entrées reçues</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{euros(vue.entMois)}</p></div>
         <div className="carte pad"><p className="label">Dépenses</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{euros(vue.totalDep)}</p></div>
       </div>
-      <section className="carte pad">
-        <h2 className="label" style={{ margin: '0 0 12px' }}>Dépenses par catégorie</h2>
-        {vue.parts.length ? <Anneau parts={vue.parts} total={vue.totalDep} /> : <p className="vide">Aucune dépense ce mois-ci.</p>}
-      </section>
-      <section className="carte pad">
-        <h2 className="label" style={{ margin: '0 0 12px' }}>Budget prévu / dépensé</h2>
-        {vue.jauges.length ? <Jauges lignes={vue.jauges} /> : <p className="vide">Aucun budget mensuel fixé.{membre.admin && <> <a href="#/admin">Fixer les budgets</a></>}</p>}
-      </section>
-      {vue.attente.length > 0 && (
-        <section className="carte">
-          <h2 className="label">À recevoir · {euros(vue.attente.reduce((s, o) => s + Number(o.montant), 0))}</h2>
-          {vue.attente.map((o) => (
-            <div className="ligne" key={o.id}>
-              <div className="corps"><span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span><span className="sous">{o.categorie} · attendu depuis le {fmtCourt(o.jour)}</span></div>
-              <span style={{ fontWeight: 600 }}>{euros(o.montant)}</span>
-              {membre.admin && <button type="button" className="puce" style={{ minHeight: 34, padding: '0 10px' }} onClick={() => setReglement({ op: o })}>Reçu</button>}
-            </div>
-          ))}
-        </section>
-      )}
-      {data.charges.length > 0 && <CarteCharges charges={data.charges} ops={data.ops} mois={debut} onRegler={membre.admin ? (charge, op) => setReglement(op ? { op } : { charge, mois: debut }) : undefined} />}
-      {data.dettes.some((d) => Number(d.restant) > 0) && <CarteDettes dettes={data.dettes} />}
-      {data.epargne.length > 0 && (
-        <section className="carte">
-          <h2 className="label">Épargne · {euros(data.r.epargne)}</h2>
-          {data.epargne.map((e) => (
-            <div className="ligne" key={e.compte} style={{ minHeight: 44 }}><span style={{ flex: 1 }}>{e.compte}</span><span>{euros(e.montant)}</span></div>
-          ))}
-        </section>
-      )}
-      <section className="carte pad">
-        <h2 className="label" style={{ margin: '0 0 12px' }}>Évolution du solde</h2>
-        {vue.courbe.length > 1 ? <Courbe points={vue.courbe} libelle="Évolution du solde du compte" /> : <p className="vide">La courbe apparaît après le premier jour de suivi.</p>}
-      </section>
-      <section className="carte pad">
-        <h2 className="label" style={{ margin: '0 0 12px' }}>Entrées et dépenses par mois</h2>
-        {vue.moisListe.some((m) => m.entrees || m.depenses) ? <BarresMois mois={vue.moisListe} /> : <p className="vide">Le graphique apparaît après tes premières opérations.</p>}
-      </section>
       <section className="carte">
         <h2 className="label">Opérations de {fmtMois(debut).toLowerCase()}</h2>
         {vue.duMois.length === 0 && <p className="vide">Aucune opération.</p>}
@@ -182,6 +157,36 @@ function BudgetArthur({ membre }) {
             <span style={{ fontWeight: 600, color: SIGNE[o.type] > 0 ? 'var(--vert)' : 'var(--encre)' }}>{SIGNE[o.type] > 0 ? '+' : SIGNE[o.type] < 0 ? '−' : ''}{euros(o.montant)}</span>
           </div>
         ))}
+      </section>
+      <section className="carte pad">
+        <h2 className="label" style={{ margin: '0 0 12px' }}>Dépenses par catégorie</h2>
+        {vue.parts.length ? <Anneau parts={vue.parts} total={vue.totalDep} /> : <p className="vide">Aucune dépense ce mois-ci.</p>}
+      </section>
+      {vue.jauges.length > 0 && <section className="carte pad">
+        <h2 className="label" style={{ margin: '0 0 12px' }}>Budget prévu / dépensé</h2>
+        <Jauges lignes={vue.jauges} />
+      </section>}
+      {data.charges.length > 0 && <CarteCharges charges={data.charges} ops={data.ops} mois={debut} onRegler={membre.admin ? (charge, op) => setReglement(op ? { op } : { charge, mois: debut }) : undefined} />}
+      {vue.attente.length > 0 && (
+        <section className="carte">
+          <h2 className="label">À recevoir · {euros(vue.attente.reduce((s, o) => s + Number(o.montant), 0))}</h2>
+          {vue.attente.map((o) => (
+            <div className="ligne" key={o.id}>
+              <div className="corps"><span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span><span className="sous">{o.categorie} · attendu depuis le {fmtCourt(o.jour)}</span></div>
+              <span style={{ fontWeight: 600 }}>{euros(o.montant)}</span>
+              {membre.admin && <button type="button" className="puce" style={{ minHeight: 34, padding: '0 10px' }} onClick={() => setReglement({ op: o })}>Reçu</button>}
+            </div>
+          ))}
+        </section>
+      )}
+      {data.dettes.some((d) => Number(d.restant) > 0) && <CarteDettes dettes={data.dettes} />}
+      <section className="carte pad">
+        <h2 className="label" style={{ margin: '0 0 12px' }}>Évolution du solde</h2>
+        {vue.courbe.length > 1 ? <Courbe points={vue.courbe} libelle="Évolution du solde du compte" /> : <p className="vide">La courbe apparaît après le premier jour de suivi.</p>}
+      </section>
+      <section className="carte pad">
+        <h2 className="label" style={{ margin: '0 0 12px' }}>Entrées et dépenses par mois</h2>
+        {vue.moisListe.some((m) => m.entrees || m.depenses) ? <BarresMois mois={vue.moisListe} /> : <p className="vide">Le graphique apparaît après tes premières opérations.</p>}
       </section>
       {reglement && <FormReglement {...reglement} onFermer={() => setReglement(null)} onFini={(t) => { setReglement(null); recharger(); toast(t) }} />}
     </>
