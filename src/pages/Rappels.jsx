@@ -81,7 +81,7 @@ function Appareil() {
 
 function FormRappel({ rappel, taches, onFermer, onFini }) {
   const toast = useToast()
-  const journee = rappel.systeme === 'journee'
+  const journee = Boolean(rappel.systeme) // rappels automatiques : journée (8 h), compte d'Arthur (9 h)
   const [titre, setTitre] = useState(rappel.titre || '')
   const [msg, setMsg] = useState(rappel.message || '')
   const [pour, setPour] = useState(rappel.pour || 'deux')
@@ -119,10 +119,10 @@ function FormRappel({ rappel, taches, onFermer, onFini }) {
   const valide = (journee || titre.trim()) && heure && (frequence !== 'jours' || jours.length) && (push || email)
 
   return (
-    <Feuille titre={journee ? 'Rappel du jour' : rappel.id ? 'Modifier le rappel' : 'Nouveau rappel'} onFermer={onFermer}>
+    <Feuille titre={journee ? rappel.titre : rappel.id ? 'Modifier le rappel' : 'Nouveau rappel'} onFermer={onFermer}>
       <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {journee ? (
-          <p style={{ margin: 0, fontSize: 14 }}>Contient automatiquement les tâches, les repas et l'agenda de la journée.</p>
+          <p style={{ margin: 0, fontSize: 14 }}>{rappel.systeme === 'compte' ? 'Contient automatiquement le solde du compte d\'Arthur.' : 'Contient automatiquement l\'entraînement, le planning et les tâches de la journée.'}</p>
         ) : (
           <div className="carte">
             <label className="champ" style={{ padding: '10px 0', borderBottom: '1px solid var(--gris-clair)' }}><span>Titre</span>
