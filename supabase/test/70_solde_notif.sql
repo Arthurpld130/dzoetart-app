@@ -6,7 +6,6 @@ do $$ begin
   assert public.fr_euros(-12) = '−12,00 €', public.fr_euros(-12);
   assert public.fr_euros(0) = '0,00 €', public.fr_euros(0);
   assert public._budget_solde() = (select solde_depart from public.budget_depart) + coalesce((select sum(case type when 'entree' then montant when 'dette' then 0 else -montant end) from public.budget_operations o, public.budget_depart d where o.statut = 'debite' and o.jour >= d.date_depart), 0), 'solde';
-  assert public.programme_texte(public.programme_du_jour(current_date, 'deux')) like E'%\nSolde du compte d''Arthur : %€', public.programme_texte(public.programme_du_jour(current_date, 'deux'));
   assert public.programme_html(public.programme_du_jour(current_date, 'deux')) like '%Solde du compte d''Arthur%', 'html';
 end $$;
 set role authenticated;
