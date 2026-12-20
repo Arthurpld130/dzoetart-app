@@ -1,28 +1,41 @@
 import { useState } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
-import { aujourdhui, plusJours, lundiDe, semaine, parse, JOURS_COURTS, fmtJourMaj, fmtMois, fmtHeure, tombeLe } from '../lib/dates.js'
+import { aujourdhui, plusJours, lundiDe, semaine, parse, isoDow, JOURS, JOURS_COURTS, fmtJourMaj, fmtMois, fmtHeure, tombeLe } from '../lib/dates.js'
 import { Icone, EnTete, Feuille, Segments, useToast, nomPour } from '../ui.jsx'
 
 const COULEURS = { tache: '#1F6F5C', repas: '#A16207', evenement: '#1D4ED8', rappel: '#5B4B8A' }
 
-export default function Agenda() {
+export default function Agenda({ membre }) {
   const auj = aujourdhui()
   const [choisi, setChoisi] = useState(auj)
   const [lundi, setLundi] = useState(lundiDe(auj))
   const [edition, setEdition] = useState(null)
+  const [planif, setPlanif] = useState(null)
   const jours = semaine(lundi)
 
   const { data, recharger } = useDonnees(async () => {
     const fin = plusJours(lundi, 6)
-    const [taches, faites, repas, evts, rappels] = await Promise.all([
+    const [taches, faites, repas, evts, rappels, ptype, pjour] = await Promise.all([
       sb.from('taches').select('*').then(ok),
       sb.from('taches_faites').select('*').gte('jour', lundi).lte('jour', fin).then(ok),
       sb.from('repas').select('*').gte('jour', lundi).lte('jour', fin).then(ok),
       sb.from('evenements').select('*').gte('jour', lundi).lte('jour', fin).order('heure', { nullsFirst: true }).then(ok),
       sb.from('rappels').select('*').eq('actif', true).order('heure').then(ok),
+      sb.from('planning_type').select('*').then(ok),
+      sb.from('planning_jour').select('*').gte('jour', lundi).lte('jour', fin).then(ok),
     ])
-    return { taches, faites, repas, evts, rappels }
-  }, [lundi], ['taches', 'taches_faites', 'repas'])
+    return { taches, faites, repas, evts, rappels, ptype, pjour }
+  }, [lundi], ['taches', 'taches_faites', 'repas', 'planning_type', 'planning_jour'])
+
+  // Planning d'un jour : le changement du jour s'il existe, sinon la semaine type.
+  function planning(qui, j) {
+    if (!data) return null
+    const jour = data.pjour.find((p) => p.qui === qui && p.jour === j)
+    if (jour) return { ...jour, special: true }
+    const type = data.ptype.find((p) => p.qui === qui && p.dow === isoDow(j))
+    return type ? { ...type, special: false } : null
+  }
+  const texteEntrainement = (p) => [p?.matin?.trim() && `Matin : ${p.matin.trim()}`, p?.aprem?.trim() && `A.M : ${p.aprem.trim()}`].filter(Boolean).join(' / ')
 
   function elements(j) {
     if (!data) return []
@@ -82,6 +95,34 @@ export default function Agenda() {
           </div>
         ))}
       </section>
+      {data && (() => {
+        const pa = planning('arthur', choisi), pz = planning('zoe', choisi)
+        const lignes = [
+          { qui: 'arthur', nom: 'Entraînement de Art', texte: texteEntrainement(pa), p: pa },
+          { qui: 'zoe', nom: 'Planning Dzo', texte: pz?.horaires?.trim() || '', p: pz },
+        ]
+        return (
+          <section className="carte">
+            <h2 className="label">Journée · {fmtJourMaj(choisi).split(' ')[0]}</h2>
+            {lignes.map((l) => {
+              const moi = membre?.role === l.qui
+              const contenu = (
+                <>
+                  <span className="trait" style={{ background: l.qui === 'arthur' ? 'var(--arthur)' : 'var(--zoe)' }} />
+                  <span className="corps">
+                    <span style={{ fontSize: 15 }}>{l.nom}</span>
+                    <span className="sous">{l.texte || (moi ? 'Rien de saisi · touche pour remplir' : 'Rien de saisi')}{l.texte && l.p?.special ? ' · ce jour seulement' : ''}</span>
+                  </span>
+                  {moi && <Icone nom="crayon" taille={16} />}
+                </>
+              )
+              return moi
+                ? <button type="button" key={l.qui} className="ligne" onClick={() => setPlanif({ qui: l.qui, jour: choisi, p: l.p })} style={{ width: '100%', background: 'none', borderLeft: 0, borderRight: 0, borderTop: 0, padding: 0, textAlign: 'left' }}>{contenu}</button>
+                : <div key={l.qui} className="ligne">{contenu}</div>
+            })}
+          </section>
+        )
+      })()}
       {journee && (
         <section className="sombre">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -94,6 +135,7 @@ export default function Agenda() {
           </div>
         </section>
       )}
+      {planif && <FormPlanning {...planif} onFermer={() => setPlanif(null)} onFini={() => { setPlanif(null); recharger() }} />}
       {edition && <FormEvenement evt={edition} onFermer={() => setEdition(null)} onFini={() => { setEdition(null); recharger() }} />}
     </>
   )
@@ -135,3 +177,43 @@ function FormEvenement({ evt, onFermer, onFini }) {
   )
 }
 
+
+// Entraînement (Arthur : matin / après-midi) ou planning (Zoé : horaires), pour ce jour seulement ou chaque semaine.
+function FormPlanning({ qui, jour, p, onFermer, onFini }) {
+  const toast = useToast()
+  const arthur = qui === 'arthur'
+  const jourSemaine = JOURS[isoDow(jour) - 1]
+  const [portee, setPortee] = useState(p?.special ? 'jour' : 'semaine')
+  const [matin, setMatin] = useState(p?.matin || '')
+  const [aprem, setAprem] = useState(p?.aprem || '')
+  const [horaires, setHoraires] = useState(p?.horaires || '')
+  async function enregistrer(e) {
+    e.preventDefault()
+    const valeurs = arthur ? { matin: matin.trim(), aprem: aprem.trim() } : { horaires: horaires.trim() }
+    try {
+      if (portee === 'jour') ok(await sb.from('planning_jour').upsert({ qui, jour, matin: '', aprem: '', horaires: '', ...valeurs }))
+      else {
+        ok(await sb.from('planning_type').upsert({ qui, dow: isoDow(jour), matin: '', aprem: '', horaires: '', ...valeurs }))
+        ok(await sb.from('planning_jour').delete().eq('qui', qui).eq('jour', jour))
+      }
+      onFini()
+    } catch (err) { toast(message(err)) }
+  }
+  return (
+    <Feuille titre={arthur ? 'Entraînement de Art' : 'Planning Dzo'} onFermer={onFermer}>
+      <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="champ"><span>Pour</span><Segments label="Pour" options={[['semaine', `Chaque ${jourSemaine}`], ['jour', `Le ${parse(jour).getDate()} seulement`]]} valeur={portee} onChange={setPortee} /></div>
+        {arthur ? (
+          <div className="grille2">
+            <label className="champ"><span>Matin</span><input className="saisie" value={matin} onChange={(e) => setMatin(e.target.value)} maxLength={120} placeholder="Ex. Sprint" /></label>
+            <label className="champ"><span>Après-midi</span><input className="saisie" value={aprem} onChange={(e) => setAprem(e.target.value)} maxLength={120} placeholder="Ex. Muscu" /></label>
+          </div>
+        ) : (
+          <label className="champ"><span>Horaires</span><input className="saisie" value={horaires} onChange={(e) => setHoraires(e.target.value)} maxLength={160} placeholder="Ex. 9h - 17h + visite (17h/17h30)" /></label>
+        )}
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>Apparaît chaque matin dans la notification du jour. Laisse vide pour ne rien afficher.</p>
+        <button className="btn">Enregistrer</button>
+      </form>
+    </Feuille>
+  )
+}
