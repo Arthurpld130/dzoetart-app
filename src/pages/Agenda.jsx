@@ -105,7 +105,7 @@ export default function Agenda({ membre }) {
           <section className="carte">
             <h2 className="label">Journée · {fmtJourMaj(choisi).split(' ')[0]}</h2>
             {lignes.map((l) => {
-              const moi = membre?.role === l.qui
+              const moi = membre?.role === l.qui || membre?.role === 'arthur'
               const contenu = (
                 <>
                   <span className="trait" style={{ background: l.qui === 'arthur' ? 'var(--arthur)' : 'var(--zoe)' }} />
