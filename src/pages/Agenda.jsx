@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, lundiDe, semaine, parse, isoDow, JOURS, JOURS_COURTS, fmtJourMaj, fmtMois, fmtHeure, tombeLe } from '../lib/dates.js'
 import { Icone, EnTete, Feuille, Segments, useToast, nomPour } from '../ui.jsx'
+import AgendaMois from './AgendaMois.jsx'
 
 const COULEURS = { tache: '#1F6F5C', repas: '#A16207', evenement: '#1D4ED8', rappel: '#5B4B8A' }
 
@@ -11,6 +12,8 @@ export default function Agenda({ membre }) {
   const [lundi, setLundi] = useState(lundiDe(auj))
   const [edition, setEdition] = useState(null)
   const [planif, setPlanif] = useState(null)
+  const [vue, setVue] = useState(() => { try { return localStorage.getItem('dz-agenda-vue') || 'semaine' } catch { return 'semaine' } })
+  const changerVue = (v) => { setVue(v); try { localStorage.setItem('dz-agenda-vue', v) } catch { /* rien */ } }
   const jours = semaine(lundi)
 
   const { data, recharger } = useDonnees(async () => {
@@ -65,6 +68,10 @@ export default function Agenda({ membre }) {
       <EnTete surtitre={fmtMois(choisi)} titre="Agenda">
         <button className="btn-rond" aria-label="Ajouter à l'agenda" onClick={() => setEdition({ jour: choisi })}><Icone nom="plus" /></button>
       </EnTete>
+      <Segments label="Vue" options={[['semaine', 'Semaine'], ['mois', 'Mois']]} valeur={vue} onChange={changerVue} />
+      {vue === 'mois' ? (
+        <AgendaMois auj={auj} depart={choisi} onChoisir={(j) => { setChoisi(j); setLundi(lundiDe(j)); changerVue('semaine') }} />
+      ) : <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
         <button className="icone-btn" aria-label="Semaine précédente" onClick={() => { setLundi(plusJours(lundi, -7)); setChoisi(plusJours(lundi, -7)) }}><Icone nom="gauche" /></button>
         <div className="semaine" role="group" aria-label="Semaine" style={{ flex: 1 }}>
@@ -135,6 +142,7 @@ export default function Agenda({ membre }) {
           </div>
         </section>
       )}
+      </>}
       {planif && <FormPlanning {...planif} onFermer={() => setPlanif(null)} onFini={() => { setPlanif(null); recharger() }} />}
       {edition && <FormEvenement evt={edition} onFermer={() => setEdition(null)} onFini={() => { setEdition(null); recharger() }} />}
     </>
