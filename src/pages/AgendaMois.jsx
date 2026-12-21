@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, ok, useDonnees } from '../lib/api.js'
-import { plusJours, lundiDe, parse, LETTRES, fmtMois, fmtHeure, couvre } from '../lib/dates.js'
+import { plusJours, lundiDe, parse, LETTRES, fmtMois, fmtHeure, couvre, heureEvt } from '../lib/dates.js'
 import { Icone } from '../ui.jsx'
 
 // Vue mois façon Google Agenda, événements seulement : chaque jour coupé en deux, Art à gauche (bleu), Zoé à droite (orange).
@@ -31,7 +31,7 @@ export default function AgendaMois({ auj, depart, onChoisir }) {
     const c = { arthur: [], zoe: [], deux: [] }
     if (!data) return c
     for (const e of data.evts.filter((e) => couvre(e, j)))
-      c[e.pour].push({ k: 'e' + e.id, texte: (e.heure && e.jour === j ? fmtHeure(e.heure) + ' ' : '') + e.titre, genre: 'evenement' })
+      c[e.pour].push({ k: 'e' + e.id, texte: (heureEvt(e, j) ? heureEvt(e, j) + ' ' : '') + e.titre, genre: 'evenement' })
     return c
   }
 

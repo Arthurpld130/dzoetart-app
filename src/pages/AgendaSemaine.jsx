@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, ok, useDonnees } from '../lib/api.js'
-import { plusJours, lundiDe, semaine, parse, isoDow, JOURS_COURTS, fmtMois, fmtHeure, couvre } from '../lib/dates.js'
+import { plusJours, lundiDe, semaine, parse, isoDow, JOURS_COURTS, fmtMois, fmtHeure, couvre, heureEvt } from '../lib/dates.js'
 import { Icone } from '../ui.jsx'
 
 // Créneaux par défaut de l'entraînement quand aucune heure n'est saisie.
@@ -110,7 +110,7 @@ export default function AgendaSemaine({ auj, depart, onChoisir }) {
                 {evts.length > 0 && (
                   <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                     {evts.map((e) => (
-                      <span key={e.id} style={{ fontSize: 12, padding: '3px 8px', borderRadius: 8, background: couleur[e.pour], color: '#fff', fontWeight: 600 }}>{e.heure && e.jour === j ? fmtHeure(e.heure) + ' ' : ''}{e.titre}</span>
+                      <span key={e.id} style={{ fontSize: 12, padding: '3px 8px', borderRadius: 8, background: couleur[e.pour], color: '#fff', fontWeight: 600 }}>{heureEvt(e, j) ? heureEvt(e, j) + ' ' : ''}{e.titre}</span>
                     ))}
                   </span>
                 )}

@@ -49,3 +49,12 @@ export const euros = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', 
 
 // Un événement couvre-t-il ce jour ? (jour_fin facultatif, pour les événements sur plusieurs jours)
 export const couvre = (e, j) => e.jour <= j && j <= (e.jour_fin || e.jour)
+
+// Heure d'un événement pour un jour donné : « 20h », « 20h-22h30 » ; sur plusieurs jours « dès 10h » le premier jour, « jusqu'à 18h » le dernier.
+const hc = (t) => (t ? t.slice(0, 5).replace(':', 'h').replace(/h00$/, 'h') : '')
+export const heureEvt = (e, j) => {
+  const fin = e.jour_fin || e.jour
+  if (fin === e.jour) return e.heure_fin ? `${hc(e.heure)}-${hc(e.heure_fin)}` : hc(e.heure)
+  const d = j === e.jour ? e.heure : null, f = j === fin ? e.heure_fin : null
+  return d && f ? `${hc(d)}-${hc(f)}` : d ? `dès ${hc(d)}` : f ? `jusqu'à ${hc(f)}` : ''
+}

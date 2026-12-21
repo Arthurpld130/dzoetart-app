@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
-import { aujourdhui, plusJours, lundiDe, semaine, parse, isoDow, JOURS, JOURS_COURTS, fmtJourMaj, fmtMois, fmtHeure, fmtCourt, tombeLe, couvre } from '../lib/dates.js'
+import { aujourdhui, plusJours, lundiDe, semaine, parse, isoDow, JOURS, JOURS_COURTS, fmtJourMaj, fmtMois, fmtHeure, fmtCourt, tombeLe, couvre, heureEvt } from '../lib/dates.js'
 import { Icone, EnTete, Feuille, Segments, Interrupteur, useToast, nomPour } from '../ui.jsx'
 import AgendaMois from './AgendaMois.jsx'
 import AgendaSemaine, { plages, enMin, hhmm, texteArt, texteZoe, blocsArt, blocsZoe } from './AgendaSemaine.jsx'
@@ -47,7 +47,7 @@ export default function Agenda({ membre }) {
     for (const r of data.rappels) if (tombeLe(r.frequence, r.jours, r.jour_mois, r.date_unique, j))
       out.push({ k: 'r' + r.id, heure: r.heure, type: 'rappel', titre: r.titre, sous: `Rappel · ${nomPour(r.pour, 'les deux')}` })
     for (const e of data.evts.filter((e) => couvre(e, j)))
-      out.push({ k: 'e' + e.id, heure: e.jour === j ? e.heure : null, type: 'evenement', titre: e.titre, sous: `Agenda · ${nomPour(e.pour, 'les deux')}`, evt: e })
+      out.push({ k: 'e' + e.id, heure: e.jour === j ? e.heure : null, type: 'evenement', titre: e.titre, sous: `Agenda · ${nomPour(e.pour, 'les deux')}${heureEvt(e, j) ? ' · ' + heureEvt(e, j) : ''}`, evt: e })
     for (const t of data.taches) {
       const tombe = t.recurrence === 'aucune' ? t.jour === j : tombeLe(t.recurrence, t.jours, t.jour_mois, t.jour, j)
       if (!tombe) continue
@@ -158,13 +158,16 @@ function FormEvenement({ evt, onFermer, onFini }) {
   const [titre, setTitre] = useState(evt.titre || '')
   const [jour, setJour] = useState(evt.jour || aujourdhui())
   const [heure, setHeure] = useState(evt.heure ? evt.heure.slice(0, 5) : '')
+  const [heureFin, setHeureFin] = useState(evt.heure_fin ? evt.heure_fin.slice(0, 5) : '')
   const [plusieurs, setPlusieurs] = useState(Boolean(evt.jour_fin && evt.jour_fin > evt.jour))
   const [jourFin, setJourFin] = useState(evt.jour_fin || evt.jour || aujourdhui())
   const [pour, setPour] = useState(evt.pour || 'deux')
   const finValide = !plusieurs || jourFin >= jour
+  const sur1jour = !plusieurs || jourFin <= jour
+  const heureValide = !heureFin || (heure && (!sur1jour || heureFin > heure))
   async function enregistrer(e) {
     e.preventDefault()
-    const ligne = { titre: titre.trim(), jour, jour_fin: plusieurs && jourFin > jour ? jourFin : null, heure: heure || null, pour }
+    const ligne = { titre: titre.trim(), jour, jour_fin: plusieurs && jourFin > jour ? jourFin : null, heure: heure || null, heure_fin: heure && heureFin ? heureFin : null, pour }
     try {
       if (evt.id) ok(await sb.from('evenements').update(ligne).eq('id', evt.id))
       else ok(await sb.from('evenements').insert(ligne))
@@ -181,19 +184,22 @@ function FormEvenement({ evt, onFermer, onFini }) {
         <label className="champ"><span>Quoi</span><input className="saisie" value={titre} onChange={(e) => setTitre(e.target.value)} maxLength={200} placeholder="Ex. Dîner chez les parents" /></label>
         <div className="grille2">
           <label className="champ"><span>{plusieurs ? 'Du' : 'Jour'}</span><input className="saisie" type="date" value={jour} onChange={(e) => { setJour(e.target.value); if (jourFin < e.target.value) setJourFin(e.target.value) }} required /></label>
-          {plusieurs
-            ? <label className="champ"><span>Au (inclus)</span><input className="saisie" type="date" value={jourFin} min={jour} onChange={(e) => setJourFin(e.target.value)} required /></label>
-            : <label className="champ"><span>Heure (facultatif)</span><input className="saisie" type="time" value={heure} onChange={(e) => setHeure(e.target.value)} /></label>}
+          {plusieurs && <label className="champ"><span>Au (inclus)</span><input className="saisie" type="date" value={jourFin} min={jour} onChange={(e) => setJourFin(e.target.value)} required /></label>}
         </div>
         <div className="ligne" style={{ borderBottom: 0, minHeight: 44 }}>
           <span style={{ flex: 1, fontSize: 15 }}>Sur plusieurs jours</span>
           <Interrupteur label="Sur plusieurs jours" actif={plusieurs} onChange={(v) => { setPlusieurs(v); if (v && jourFin <= jour) setJourFin(plusJours(jour, 1)) }} />
         </div>
-        {plusieurs && <label className="champ"><span>Heure de début (facultatif)</span><input className="saisie" type="time" value={heure} onChange={(e) => setHeure(e.target.value)} /></label>}
+        <div className="grille2">
+          <label className="champ" style={{ minWidth: 0 }}><span>Début{plusieurs ? ' (1er jour)' : ''}</span><input className="saisie" type="time" step="300" value={heure} onChange={(e) => { setHeure(e.target.value); if (!e.target.value) setHeureFin('') }} /></label>
+          <label className="champ" style={{ minWidth: 0, opacity: heure ? 1 : 0.5 }}><span>Fin{plusieurs ? ' (dernier jour)' : ''}</span><input className="saisie" type="time" step="300" value={heureFin} disabled={!heure} onChange={(e) => setHeureFin(e.target.value)} /></label>
+        </div>
+        <p style={{ margin: '-6px 0 0', fontSize: 12, color: 'var(--gris)' }}>Heures facultatives. Sans heure, l'événement s'affiche en haut de la journée.</p>
+        {!heureValide && <p style={{ margin: 0, fontSize: 13, color: '#B42318' }}>L'heure de fin doit être après l'heure de début.</p>}
         {!finValide && <p style={{ margin: 0, fontSize: 13, color: '#B42318' }}>Le jour de fin doit être après le jour de début.</p>}
         <div className="champ"><span>Pour qui</span><Segments label="Pour qui" options={[['arthur', 'Arthur'], ['zoe', 'Zoé'], ['deux', 'Les deux']]} valeur={pour} onChange={setPour} /></div>
         <p className="sous" style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>Il apparaîtra aussi dans le rappel du jour.</p>
-        <button className="btn" disabled={!titre.trim() || !jour || !finValide}>Enregistrer</button>
+        <button className="btn" disabled={!titre.trim() || !jour || !finValide || !heureValide}>Enregistrer</button>
         {evt.id && <button type="button" className="btn danger" onClick={supprimer}>Supprimer</button>}
       </form>
     </Feuille>
@@ -290,7 +296,8 @@ function LigneDuTemps({ j, auj, data, planning, onEvt }) {
   for (const e of data.evts.filter((e) => couvre(e, j))) {
     if (!e.heure || (e.jour_fin && e.jour_fin > e.jour)) { journee.push(e); continue }
     const d = enMin(...e.heure.split(':'))
-    blocs[e.pour].push({ debut: d, fin: d + 60, titre: e.titre, genre: 'evenement', evt: e })
+    const f = e.heure_fin ? enMin(...e.heure_fin.split(':')) : d + 60
+    blocs[e.pour].push({ debut: d, fin: f, titre: e.titre, genre: 'evenement', evt: e })
   }
   const couleur = { arthur: 'var(--arthur)', zoe: 'var(--zoe)', deux: 'var(--vert)' }
   const fond = { arthur: 'var(--arthur-bg)', zoe: 'var(--zoe-bg)', deux: '#DDEFE6' }
@@ -300,7 +307,7 @@ function LigneDuTemps({ j, auj, data, planning, onEvt }) {
     const plein = x.genre === 'evenement'
     const style = { position: 'absolute', left: 0, right: 0, top: top(x.debut) + 1, height: haut(x), borderRadius: 8, padding: '3px 7px', boxSizing: 'border-box', overflow: 'hidden', textAlign: 'left', border: 0, zIndex: plein ? 2 : 1, pointerEvents: 'auto',
       ...(plein ? { background: couleur[qui], color: '#fff' } : { background: fond[qui], color: couleur[qui], borderLeft: `3px solid ${couleur[qui]}` }) }
-    const contenu = <><span style={{ display: 'block', fontSize: 12, fontWeight: 700, lineHeight: '15px' }}>{x.titre}</span><span style={{ display: 'block', fontSize: 11, opacity: 0.85 }}>{hhmm(x.debut).replace(':', 'h')}{plein ? '' : ` – ${hhmm(x.fin).replace(':', 'h')}`}{qui === 'deux' ? ' · vous deux' : ''}</span></>
+    const contenu = <><span style={{ display: 'block', fontSize: 12, fontWeight: 700, lineHeight: '15px' }}>{x.titre}</span><span style={{ display: 'block', fontSize: 11, opacity: 0.85 }}>{hhmm(x.debut).replace(':', 'h')}{!plein || x.evt?.heure_fin ? ` – ${hhmm(x.fin).replace(':', 'h')}` : ''}{qui === 'deux' ? ' · vous deux' : ''}</span></>
     return x.evt
       ? <button key={qui + i} type="button" onClick={() => onEvt(x.evt)} style={style}>{contenu}</button>
       : <span key={qui + i} style={style}>{contenu}</span>
@@ -318,7 +325,7 @@ function LigneDuTemps({ j, auj, data, planning, onEvt }) {
         <div style={{ display: 'grid', gridTemplateColumns: '30px 1fr 1fr', gap: '4px 6px', marginBottom: 6 }}>
           {journee.map((e) => (
             <button key={e.id} type="button" onClick={() => onEvt(e)}
-              style={{ gridColumn: e.pour === 'deux' ? '2 / 4' : e.pour === 'arthur' ? '2' : '3', fontSize: 12, fontWeight: 600, padding: '3px 8px', borderRadius: 8, border: 0, background: couleur[e.pour], color: '#fff', textAlign: 'left', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{e.jour === j && e.heure ? fmtHeure(e.heure) + ' ' : ''}{e.titre}{e.jour_fin && e.jour_fin > e.jour ? ` · jusqu'au ${fmtCourt(e.jour_fin).replace(/^\S+ /, '')}` : ''}</button>
+              style={{ gridColumn: e.pour === 'deux' ? '2 / 4' : e.pour === 'arthur' ? '2' : '3', fontSize: 12, fontWeight: 600, padding: '3px 8px', borderRadius: 8, border: 0, background: couleur[e.pour], color: '#fff', textAlign: 'left', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{heureEvt(e, j) ? heureEvt(e, j) + ' · ' : ''}{e.titre}{e.jour_fin && e.jour_fin > e.jour ? ` · jusqu'au ${fmtCourt(e.jour_fin).replace(/^\S+ /, '')}` : ''}</button>
           ))}
         </div>
       )}
