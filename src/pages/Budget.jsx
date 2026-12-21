@@ -12,46 +12,34 @@ export const CATEGORIES_ENTREES = ['Rémunération / salaire', 'Primes de course
 export const TYPES = [['depense', 'Dépense'], ['entree', 'Entrée'], ['remboursement', 'Rembourser']]
 export const SIGNE = { depense: -1, remboursement: -1, entree: 1, dette: 0 }
 
-function Resume({ r, avecNet = true }) {
+// Bloc vert « Solde actuel » + 3 tuiles (Épargne, À recevoir, Dettes). Réutilisé sur l'accueil, sans anneau.
+export function CarteSolde({ r, anneau = null, style }) {
+  const titre = { fontFamily: 'var(--titre)', fontWeight: 800 }
+  const rond = (v) => euros(Math.round(Number(v) || 0)).replace(/,00\s/, ' ')
   return (
-    <section className="sombre">
-      <div>
-        <p className="label">Solde actuel</p>
-        <p className={`gros${r.solde < 0 ? ' negatif' : ''}`} style={r.solde < 0 ? { color: '#FCA5A5' } : undefined}>{euros(r.solde)}</p>
+    <section style={{ background: '#1F6F5C', color: '#fff', borderRadius: 28, padding: '22px 20px 20px', ...style }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 600, opacity: 0.85 }}>Solde actuel</p>
+          <p style={{ ...titre, margin: '2px 0 0', fontSize: String(euros(r.solde)).length > 10 ? 36 : 46, letterSpacing: -1.5, lineHeight: 1.05, whiteSpace: 'nowrap', color: Number(r.solde) < 0 ? '#FFB4A8' : undefined }}>{euros(r.solde)}</p>
+        </div>
+        {anneau}
       </div>
-      <div className="grille2">
-        {avecNet && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Solde net prévu</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.solde_a_venir)}</p></div>}
-        <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Épargne</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.epargne)}</p></div>
-        {Number(r.a_recevoir) > 0 && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>À recevoir</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.a_recevoir)}</p></div>}
-        {Number(r.dettes) > 0 && <div><p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Dettes</p><p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 600 }}>{euros(r.dettes)}</p></div>}
+      <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+        {[['Épargne', r.epargne, '#DDEFE6', '#12463A'], ['À recevoir', r.a_recevoir, '#DBE6FF', '#1D3F9E'], ['Dettes', r.dettes, '#FFE4D5', '#8F2E08']].map(([n, v, f, e]) => (
+          <div key={n} style={{ background: f, color: e, borderRadius: 16, padding: 10 }}>
+            <p style={{ margin: 0, fontSize: 11, fontWeight: 600 }}>{n}</p>
+            <p style={{ margin: '2px 0 0', fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap' }}>{rond(v)}</p>
+          </div>
+        ))}
       </div>
     </section>
   )
 }
 
+// Même page pour les deux : Arthur saisit (admin), Zoé consulte en lecture seule.
 export default function Budget({ membre }) {
-  if (membre.role !== 'arthur') return <BudgetZoe />
   return <BudgetArthur membre={membre} />
-}
-
-function BudgetZoe() {
-  const { data: r } = useDonnees(() => sb.rpc('budget_resume').then(ok), [])
-  return (
-    <>
-      <EnTete surtitre={`${fmtMois(aujourdhui())} · résumé`} titre="Budget" />
-      <div className="info"><Icone nom="budget" taille={16} />Résumé tenu par Arthur. Le détail des opérations n'apparaît pas ici.</div>
-      {!r ? <p className="vide">Chargement…</p> : (
-        <>
-          <Resume r={r} />
-          <section className="carte">
-            <h2 className="label">Ce mois-ci</h2>
-            <div className="ligne"><span style={{ flex: 1 }}>Total dépensé</span><span style={{ color: 'var(--gris)' }}>{euros(r.depense_mois)}</span></div>
-            <div className="ligne"><span style={{ flex: 1 }}>Dont courses</span><span style={{ color: 'var(--gris)' }}>{euros(r.courses_mois)}</span></div>
-          </section>
-        </>
-      )}
-    </>
-  )
 }
 
 function BudgetArthur({ membre }) {
@@ -140,32 +128,19 @@ function BudgetArthur({ membre }) {
         <div>
           <a href="#/" className="retour"><Icone nom="gauche" taille={16} />Accueil</a>
           <h1 style={{ ...titre, margin: '8px 0 0', fontSize: 44, letterSpacing: -1.5, lineHeight: 1 }}>Budget</h1>
+          {!membre.admin && <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--gris)' }}>Tenu par Arthur · lecture seule</p>}
         </div>
         {membre.admin && <button type="button" className="btn" style={{ width: 'auto', minHeight: 44, padding: '0 16px', borderRadius: 22, background: '#1B1A18' }} onClick={() => setSaisie(true)}><Icone nom="plus" taille={16} />Saisir</button>}
       </header>
 
-      <section style={{ ...bloc(VERT, '#fff'), padding: '22px 20px 20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ margin: 0, fontSize: 13, fontWeight: 600, opacity: 0.85 }}>Solde actuel</p>
-            <p style={{ ...titre, margin: '2px 0 0', fontSize: String(euros(r.solde)).length > 10 ? 36 : 46, letterSpacing: -1.5, lineHeight: 1.05, whiteSpace: 'nowrap' }}>{euros(r.solde)}</p>
-          </div>
+      <CarteSolde r={r} anneau={
           <svg width="74" height="74" viewBox="0 0 104 104" role="img" aria-label={pris == null ? 'Aucune entrée reçue ce mois-ci' : `${Math.round(pris * 100)} % des entrées du mois déjà dépensés`} style={{ flex: 'none' }}>
             <circle cx="52" cy="52" r="42" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="12" />
             {pris != null && pris > 0 && <circle cx="52" cy="52" r="42" fill="none" stroke={pris > 1 ? '#FFB4A8' : '#fff'} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(Math.min(pris, 1) * 263.9).toFixed(1)} 263.9`} transform="rotate(-90 52 52)" />}
             <text x="52" y="52" textAnchor="middle" fontSize="20" fontWeight="700" fill="#fff">{pris == null ? '—' : `${Math.round(pris * 100)} %`}</text>
             <text x="52" y="68" textAnchor="middle" fontSize="10" fill="#fff" opacity="0.85">{pris == null ? 'aucune entrée' : 'des entrées'}</text>
           </svg>
-        </div>
-        <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-          {[['Épargne', r.epargne, MENTHE, ENC_VERT], ['À recevoir', r.a_recevoir, BLEU, '#1D3F9E'], ['Dettes', r.dettes, ORANGE, '#8F2E08']].map(([n, v, f, e]) => (
-            <div key={n} style={{ background: f, color: e, borderRadius: 16, padding: 10 }}>
-              <p style={{ margin: 0, fontSize: 11, fontWeight: 600 }}>{n}</p>
-              <p style={{ margin: '2px 0 0', fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap' }}>{rond(v)}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+        } />
 
       {data.epargne.length > 0 && (
         <section style={bloc(MENTHE, ENC_VERT)}>

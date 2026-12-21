@@ -1,6 +1,7 @@
 import { sb, ok, useDonnees } from '../lib/api.js'
 import { aujourdhui, fmtJourMaj, tombeLe } from '../lib/dates.js'
 import { Icone } from '../ui.jsx'
+import { CarteSolde } from './Budget.jsx'
 
 const APPS = [
   ['agenda', 'Agenda', '#1D4ED8'], ['taches', 'Tâches', '#1F6F5C'], ['repas', 'Repas', '#C2410C'],
@@ -16,13 +17,14 @@ export function tachesDuJour(taches, faites, jour) {
 export default function Accueil({ membre }) {
   const jour = aujourdhui()
   const { data } = useDonnees(async () => {
-    const [taches, faites, repas] = await Promise.all([
+    const [taches, faites, repas, budget] = await Promise.all([
       sb.from('taches').select('*').then(ok),
       sb.from('taches_faites').select('*').eq('jour', jour).then(ok),
       sb.from('repas').select('*').eq('jour', jour).then(ok),
+      sb.rpc('budget_resume').then(ok).catch(() => null),
     ])
-    return { taches: tachesDuJour(taches, faites, jour), repas }
-  }, [jour], ['taches', 'taches_faites', 'repas'])
+    return { taches: tachesDuJour(taches, faites, jour), repas, budget }
+  }, [jour], ['taches', 'taches_faites', 'repas', 'budget_operations'])
 
   const midi = data?.repas.find((r) => r.moment === 'midi')?.plat
   const soir = data?.repas.find((r) => r.moment === 'soir')?.plat
@@ -35,6 +37,7 @@ export default function Accueil({ membre }) {
         </div>
         <button className="icone-btn" aria-label="Me déconnecter" onClick={() => { if (confirm('Te déconnecter de cet appareil ?')) sb.auth.signOut() }}><Icone nom="sortie" /></button>
       </header>
+      {data?.budget && <a href="#/budget" aria-label="Ouvrir le budget" style={{ textDecoration: 'none', display: 'block' }}><CarteSolde r={data.budget} /></a>}
       <div className="photo"><img src="/photo.jpg" alt="Arthur et Zoé" /><span>Arthur &amp; Zoé</span></div>
       <section className="apps" aria-label="Applications">
         {[...APPS, ...(membre.admin ? [['admin', 'Admin budget', '#3F3B35']] : [])].map(([r, l, c]) => (
