@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, lundiDe, semaine, parse, isoDow, JOURS, JOURS_COURTS, fmtJourMaj, fmtMois, fmtHeure, tombeLe } from '../lib/dates.js'
 import { Icone, EnTete, Feuille, Segments, useToast, nomPour } from '../ui.jsx'
 import AgendaMois from './AgendaMois.jsx'
-import AgendaSemaine from './AgendaSemaine.jsx'
+import AgendaSemaine, { plages, enMin, hhmm, MATIN, APREM } from './AgendaSemaine.jsx'
 
 const COULEURS = { tache: '#1F6F5C', repas: '#A16207', evenement: '#1D4ED8', rappel: '#5B4B8A' }
 
@@ -87,11 +87,12 @@ export default function Agenda({ membre }) {
         </div>
         <button className="icone-btn" aria-label="Semaine suivante" onClick={() => { setLundi(plusJours(lundi, 7)); setChoisi(plusJours(lundi, 7)) }}><Icone nom="droite" /></button>
       </div>
+      {data && <LigneDuTemps j={choisi} auj={auj} data={data} planning={planning} onEvt={setEdition} />}
       <section className="carte">
-        <h2 className="label">{fmtJourMaj(choisi)}</h2>
+        <h2 className="label">Aussi · {fmtJourMaj(choisi)}</h2>
         {!data && <p className="vide">Chargement…</p>}
-        {data && items.length === 0 && <p className="vide">Rien de prévu.</p>}
-        {items.map((it) => (
+        {data && items.filter((it) => !it.evt).length === 0 && <p className="vide">Rien d'autre.</p>}
+        {items.filter((it) => !it.evt).map((it) => (
           <div className="ligne" key={it.k}>
             <span style={{ width: 44, fontSize: 13, color: 'var(--gris)' }}>{it.type === 'tache' ? 'Jour' : fmtHeure(it.heure) || 'Jour'}</span>
             <span className="trait" style={{ background: COULEURS[it.type] }} />
@@ -226,5 +227,76 @@ function FormPlanning({ qui, jour, p, onFermer, onFini }) {
         <button className="btn">Enregistrer</button>
       </form>
     </Feuille>
+  )
+}
+
+// Vue Jour (piste A) : la journée heure par heure, Art à gauche, Zoé à droite, rendez-vous communs sur toute la largeur.
+const H0 = 7, H1 = 22, PX = 38
+function LigneDuTemps({ j, auj, data, planning, onEvt }) {
+  const [maintenant, setMaintenant] = useState(() => new Date())
+  useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 60000); return () => clearInterval(t) }, [])
+  const blocs = { arthur: [], zoe: [], deux: [] }, journee = []
+  const pa = planning('arthur', j)
+  if (pa) for (const [txt, def] of [[pa.matin, MATIN], [pa.aprem, APREM]]) {
+    const t = txt?.trim(); if (!t) continue
+    const p = plages(t, t)
+    blocs.arthur.push(...(p.length ? p : [{ debut: def[0], fin: def[1], titre: t }]).map((x) => ({ ...x, genre: 'travail' })))
+  }
+  const pz = planning('zoe', j)
+  if (pz?.horaires?.trim()) blocs.zoe.push(...plages(pz.horaires, 'Travail').map((x) => ({ ...x, genre: 'travail' })))
+  for (const e of data.evts.filter((e) => e.jour === j)) {
+    if (!e.heure) { journee.push(e); continue }
+    const d = enMin(...e.heure.split(':'))
+    blocs[e.pour].push({ debut: d, fin: d + 60, titre: e.titre, genre: 'evenement', evt: e })
+  }
+  const couleur = { arthur: 'var(--arthur)', zoe: 'var(--zoe)', deux: 'var(--vert)' }
+  const fond = { arthur: 'var(--arthur-bg)', zoe: 'var(--zoe-bg)', deux: '#DDEFE6' }
+  const top = (m) => ((Math.max(m, H0 * 60) - H0 * 60) / 60) * PX
+  const haut = (x) => Math.max(((Math.min(x.fin, H1 * 60) - Math.max(x.debut, H0 * 60)) / 60) * PX - 3, 18)
+  const bloc = (qui) => (x, i) => {
+    const plein = x.genre === 'evenement'
+    const style = { position: 'absolute', left: 0, right: 0, top: top(x.debut) + 1, height: haut(x), borderRadius: 8, padding: '3px 7px', boxSizing: 'border-box', overflow: 'hidden', textAlign: 'left', border: 0, zIndex: plein ? 2 : 1, pointerEvents: 'auto',
+      ...(plein ? { background: couleur[qui], color: '#fff' } : { background: fond[qui], color: couleur[qui], borderLeft: `3px solid ${couleur[qui]}` }) }
+    const contenu = <><span style={{ display: 'block', fontSize: 12, fontWeight: 700, lineHeight: '15px' }}>{x.titre}</span><span style={{ display: 'block', fontSize: 11, opacity: 0.85 }}>{hhmm(x.debut).replace(':', 'h')}{plein ? '' : ` – ${hhmm(x.fin).replace(':', 'h')}`}{qui === 'deux' ? ' · vous deux' : ''}</span></>
+    return x.evt
+      ? <button key={qui + i} type="button" onClick={() => onEvt(x.evt)} style={style}>{contenu}</button>
+      : <span key={qui + i} style={style}>{contenu}</span>
+  }
+  const nowMin = maintenant.getHours() * 60 + maintenant.getMinutes()
+  const vide = !blocs.arthur.length && !blocs.zoe.length && !blocs.deux.length && !journee.length
+  return (
+    <section className="carte" style={{ padding: '12px 12px 10px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '30px 1fr 1fr', gap: 6, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+        <span />
+        <span style={{ color: 'var(--arthur)', borderBottom: '2px solid var(--arthur)', paddingBottom: 4 }}>Art</span>
+        <span style={{ color: 'var(--zoe)', borderBottom: '2px solid var(--zoe)', paddingBottom: 4 }}>Zoé</span>
+      </div>
+      {journee.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: '30px 1fr 1fr', gap: '4px 6px', marginBottom: 6 }}>
+          {journee.map((e) => (
+            <button key={e.id} type="button" onClick={() => onEvt(e)}
+              style={{ gridColumn: e.pour === 'deux' ? '2 / 4' : e.pour === 'arthur' ? '2' : '3', fontSize: 12, fontWeight: 600, padding: '3px 8px', borderRadius: 8, border: 0, background: couleur[e.pour], color: '#fff', textAlign: 'left', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{e.titre}</button>
+          ))}
+        </div>
+      )}
+      <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '30px 1fr', height: (H1 - H0) * PX,
+        backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${PX - 1}px, var(--gris-clair) ${PX - 1}px, var(--gris-clair) ${PX}px)` }}>
+        <div style={{ position: 'relative' }}>
+          {Array.from({ length: H1 - H0 - 1 }, (_, i) => H0 + 1 + i).map((h) => <span key={h} style={{ position: 'absolute', top: (h - H0) * PX - 6, left: 0, fontSize: 10, color: 'var(--gris)' }}>{h}h</span>)}
+        </div>
+        <div style={{ position: 'relative' }}>
+          <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            {['arthur', 'zoe'].map((qui) => <div key={qui} style={{ position: 'relative' }}>{blocs[qui].map(bloc(qui))}</div>)}
+          </div>
+          <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{blocs.deux.map(bloc('deux'))}</div>
+          {j === auj && nowMin >= H0 * 60 && nowMin <= H1 * 60 && (
+            <span aria-hidden="true" style={{ position: 'absolute', left: -4, right: 0, top: top(nowMin), height: 2, background: '#D93025', zIndex: 3, pointerEvents: 'none' }}>
+              <span style={{ position: 'absolute', left: 0, top: -4, width: 10, height: 10, borderRadius: 5, background: '#D93025' }} />
+            </span>
+          )}
+          {vide && <p style={{ position: 'absolute', top: PX, left: 0, right: 0, textAlign: 'center', color: 'var(--gris)', fontSize: 14 }}>Rien de prévu ce jour-là.</p>}
+        </div>
+      </div>
+    </section>
   )
 }

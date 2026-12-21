@@ -48,21 +48,19 @@ export default function AgendaMois({ auj, depart, onChoisir }) {
   const plus = (n) => n > 0 && <span style={{ display: 'block', fontSize: 9.5, lineHeight: '12px', color: 'var(--gris)', paddingLeft: 2 }}>+{n}</span>
 
   return (
-    <section className="carte" style={{ padding: '12px 8px 10px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px 8px' }}>
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <button className="icone-btn" aria-label="Mois précédent" onClick={() => setMois(moisSuivant(mois, -1))}><Icone nom="gauche" /></button>
         <strong style={{ fontFamily: 'var(--titre)', fontSize: 18 }}>{fmtMois(premier)}</strong>
         <button className="icone-btn" aria-label="Mois suivant" onClick={() => setMois(moisSuivant(mois, 1))}><Icone nom="droite" /></button>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 14, fontSize: 12, fontWeight: 600, paddingBottom: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 14, fontSize: 12, fontWeight: 600 }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--arthur)' }}><span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--arthur)' }} />Art</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--zoe)' }}><span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--zoe)' }} />Zoé</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--vert)' }}><span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--vert)' }} />Les deux</span>
       </div>
-      <div role="grid" aria-label={`Agenda de ${fmtMois(premier)}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', borderTop: '1px solid var(--gris-clair)', borderLeft: '1px solid var(--gris-clair)' }}>
-        {LETTRES.map((l, i) => (
-          <div key={i} role="columnheader" style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--gris)', padding: '4px 0', borderRight: '1px solid var(--gris-clair)', borderBottom: '1px solid var(--gris-clair)' }}>{l}</div>
-        ))}
+      <div role="grid" aria-label={`Agenda de ${fmtMois(premier)}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 3 }}>
+        {LETTRES.map((l, i) => <div key={i} role="columnheader" style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--gris)', padding: '2px 0' }}>{l}</div>)}
         {grille.map((j) => {
           const c = cotes(j)
           const horsMois = j.slice(0, 7) !== mois
@@ -70,14 +68,14 @@ export default function AgendaMois({ auj, depart, onChoisir }) {
           const n = c.arthur.length + c.zoe.length + c.deux.length
           return (
             <button key={j} type="button" role="gridcell" onClick={() => onChoisir(j)}
-              aria-label={`${parse(j).getDate()} : ${n ? n + ' élément' + (n > 1 ? 's' : '') : 'rien'}`}
-              style={{ minHeight: 92, padding: '3px 2px 4px', background: horsMois ? 'var(--fond)' : 'transparent', border: 0, borderRight: '1px solid var(--gris-clair)', borderBottom: '1px solid var(--gris-clair)', display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left', minWidth: 0, opacity: horsMois ? 0.55 : 1 }}>
-              <span style={{ alignSelf: 'center', width: 22, height: 22, borderRadius: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, background: estAuj ? 'var(--vert)' : 'transparent', color: estAuj ? '#fff' : 'var(--encre)' }}>{parse(j).getDate()}</span>
+              aria-label={`${parse(j).getDate()} : ${n ? n + ' événement' + (n > 1 ? 's' : '') : 'rien'}`}
+              style={{ minHeight: 92, padding: 3, background: '#fff', border: 0, borderRadius: 8, boxShadow: estAuj ? 'inset 0 0 0 2px var(--vert)' : 'none', display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left', minWidth: 0, opacity: horsMois ? 0.4 : 1, overflow: 'hidden' }}>
+              <span style={{ alignSelf: 'center', fontSize: 12, fontWeight: 700, color: estAuj ? 'var(--vert)' : 'var(--encre)' }}>{parse(j).getDate()}</span>
               {c.deux.slice(0, 2).map(puce('deux'))}
               {plus(c.deux.length - 2)}
               <span style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, minWidth: 0 }}>
                 {['arthur', 'zoe'].map((qui) => (
-                  <span key={qui} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, borderTop: `2px solid ${qui === 'arthur' ? 'var(--arthur)' : 'var(--zoe)'}`, paddingTop: 2, opacity: c[qui].length ? 1 : 0.35 }}>
+                  <span key={qui} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, borderTop: `2px solid ${qui === 'arthur' ? 'var(--arthur)' : 'var(--zoe)'}`, paddingTop: 2 }}>
                     {c[qui].slice(0, MAX).map(puce(qui))}
                     {plus(c[qui].length - MAX)}
                   </span>
@@ -87,7 +85,7 @@ export default function AgendaMois({ auj, depart, onChoisir }) {
           )
         })}
       </div>
-      <p style={{ margin: '8px 4px 0', fontSize: 12, color: 'var(--gris)' }}>Les événements de l'agenda. Les horaires de travail sont dans la vue Semaine. Touche un jour pour le détail.</p>
-    </section>
+      <p style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>Les événements de l'agenda. Touche un jour pour le détail.</p>
+    </>
   )
 }
