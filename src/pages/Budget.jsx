@@ -1,4 +1,4 @@
-import { useState, useMemo, useLayoutEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, fmtMois, fmtCourt, euros } from '../lib/dates.js'
 import { Anneau, Courbe, BarresMois, Jauges, CATEGORIES_DEPENSES, couleurCategorie } from '../charts.jsx'
@@ -59,13 +59,6 @@ function BudgetArthur({ membre }) {
   const [mois, setMois] = useState(aujourdhui().slice(0, 7))
   const [reglement, setReglement] = useState(null)
   const [saisie, setSaisie] = useState(false)
-  // Thème Cockpit : la page Budget passe en sombre, le reste de l'app reste clair.
-  useLayoutEffect(() => {
-    document.body.classList.add('cockpit')
-    const meta = document.querySelector('meta[name="theme-color"]'); const avant = meta?.getAttribute('content')
-    meta?.setAttribute('content', '#0F1012')
-    return () => { document.body.classList.remove('cockpit'); if (meta && avant) meta.setAttribute('content', avant) }
-  }, [])
   const { data, recharger } = useDonnees(async () => {
     const [r, ops, depart, env, epargne, dettes, charges] = await Promise.all([
       sb.rpc('budget_resume').then(ok),
@@ -130,130 +123,197 @@ function BudgetArthur({ membre }) {
   const recuMois = moisCourant.filter((o) => o.type === 'entree').reduce((t, o) => t + Number(o.montant), 0)
   const depenseMois = moisCourant.filter((o) => o.type === 'depense' && o.categorie !== 'Épargne').reduce((t, o) => t + Number(o.montant), 0)
   const pris = recuMois > 0 ? depenseMois / recuMois : null
-  const kpis = [['Épargne', r.epargne, 'var(--vert)'], ['À recevoir', r.a_recevoir, 'var(--bleu)'], ['Dettes', r.dettes, 'var(--orange)']]
-  const kmax = Math.max(...kpis.map((k) => Number(k[1]) || 0), 1)
-  const attenteMax = Math.max(...vue.attente.map((o) => Number(o.montant)), 1)
-  const initiales = (o) => (o.type === 'entree' ? '€' : (o.categorie || '?').slice(0, 2))
-  const teinte = (o) => (o.type === 'entree' ? 'var(--vert)' : o.categorie === 'Épargne' ? 'var(--vert)' : couleurCategorie(o.categorie))
+  const rond = (v) => euros(Math.round(Number(v) || 0)).replace(/,00\s/, ' ')
+  const titre = { fontFamily: 'var(--titre)', fontWeight: 800 }
+  const bloc = (fond, encre) => ({ background: fond, color: encre, borderRadius: 28, padding: '18px 20px' })
+  const totalEpargne = data.epargne.reduce((t, e) => t + Number(e.montant), 0)
+  const VERT = '#1F6F5C', MENTHE = '#DDEFE6', ENC_VERT = '#12463A', BLEU = '#DBE6FF', ENC_BLEU = '#14306F', ORANGE = '#FFE4D5', ENC_ORANGE = '#6E2307'
+  const tag = (o) => o.type === 'entree' ? [MENTHE, ENC_VERT] : o.categorie === 'Épargne' ? [MENTHE, ENC_VERT] : [`color-mix(in srgb, ${couleurCategorie(o.categorie)} 16%, white)`, '#1B1A18']
+  const dettes = data.dettes.filter((d) => Number(d.restant) > 0)
+  const totalDettes = dettes.reduce((t, d) => t + Number(d.restant), 0)
+  const teintesDettes = ['#B23A0A', '#E0763F', '#F2A27A', '#F8C7AC', '#FBDCCB']
+  const attenteTotal = vue.attente.reduce((t, o) => t + Number(o.montant), 0)
 
   return (
     <>
-      <EnTete surtitre={fmtMois(auj)} titre="Budget">
-        {membre.admin && <button type="button" className="btn-rond" style={{ width: 48, height: 48, borderRadius: 16 }} aria-label="Saisir une opération" onClick={() => setSaisie(true)}><Icone nom="plus" /></button>}
-      </EnTete>
-
-      <section className="carte pad" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: 20 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p className="cockpit-kicker">Solde actuel</p>
-          <p className="cockpit-chiffre" style={{ margin: '6px 0 0', fontSize: 38, color: Number(r.solde) < 0 ? 'var(--rouge)' : undefined }}>{euros(r.solde)}</p>
+      <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+        <div>
+          <a href="#/" className="retour"><Icone nom="gauche" taille={16} />Accueil</a>
+          <h1 style={{ ...titre, margin: '8px 0 0', fontSize: 44, letterSpacing: -1.5, lineHeight: 1 }}>Budget</h1>
         </div>
-        <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={pris == null ? 'Aucune entrée reçue ce mois-ci' : `${Math.round(pris * 100)} % des entrées du mois déjà dépensés`} style={{ flex: 'none' }}>
-          <circle cx="52" cy="52" r="42" fill="none" style={{ stroke: 'var(--gris-clair)' }} strokeWidth="12" />
-          {pris != null && pris > 0 && <circle cx="52" cy="52" r="42" fill="none" style={{ stroke: pris > 1 ? 'var(--rouge)' : pris > 0.85 ? 'var(--orange)' : 'var(--lime)' }} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(Math.min(pris, 1) * 263.9).toFixed(1)} 263.9`} transform="rotate(-90 52 52)" />}
-          <text x="52" y="50" textAnchor="middle" fontSize="20" fontWeight="700" style={{ fill: 'var(--encre)' }}>{pris == null ? '—' : `${Math.round(pris * 100)} %`}</text>
-          <text x="52" y="67" textAnchor="middle" fontSize="10" style={{ fill: 'var(--gris)' }}>{pris == null ? 'aucune entrée' : 'des entrées'}</text>
-        </svg>
+        {membre.admin && <button type="button" className="btn" style={{ width: 'auto', minHeight: 44, padding: '0 16px', borderRadius: 22, background: '#1B1A18' }} onClick={() => setSaisie(true)}><Icone nom="plus" taille={16} />Saisir</button>}
+      </header>
+
+      <section style={{ ...bloc(VERT, '#fff'), padding: '22px 20px 20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 600, opacity: 0.85 }}>Solde actuel</p>
+            <p style={{ ...titre, margin: '2px 0 0', fontSize: String(euros(r.solde)).length > 10 ? 36 : 46, letterSpacing: -1.5, lineHeight: 1.05, whiteSpace: 'nowrap' }}>{euros(r.solde)}</p>
+          </div>
+          <svg width="74" height="74" viewBox="0 0 104 104" role="img" aria-label={pris == null ? 'Aucune entrée reçue ce mois-ci' : `${Math.round(pris * 100)} % des entrées du mois déjà dépensés`} style={{ flex: 'none' }}>
+            <circle cx="52" cy="52" r="42" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="12" />
+            {pris != null && pris > 0 && <circle cx="52" cy="52" r="42" fill="none" stroke={pris > 1 ? '#FFB4A8' : '#fff'} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(Math.min(pris, 1) * 263.9).toFixed(1)} 263.9`} transform="rotate(-90 52 52)" />}
+            <text x="52" y="52" textAnchor="middle" fontSize="20" fontWeight="700" fill="#fff">{pris == null ? '—' : `${Math.round(pris * 100)} %`}</text>
+            <text x="52" y="68" textAnchor="middle" fontSize="10" fill="#fff" opacity="0.85">{pris == null ? 'aucune entrée' : 'des entrées'}</text>
+          </svg>
+        </div>
+        <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+          {[['Épargne', r.epargne, MENTHE, ENC_VERT], ['À recevoir', r.a_recevoir, BLEU, '#1D3F9E'], ['Dettes', r.dettes, ORANGE, '#8F2E08']].map(([n, v, f, e]) => (
+            <div key={n} style={{ background: f, color: e, borderRadius: 16, padding: 10 }}>
+              <p style={{ margin: 0, fontSize: 11, fontWeight: 600 }}>{n}</p>
+              <p style={{ margin: '2px 0 0', fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap' }}>{rond(v)}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-        {kpis.map(([nom, v, c]) => (
-          <div key={nom} className="carte" style={{ padding: 12, borderRadius: 16 }}>
-            <p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>{nom}</p>
-            <p style={{ margin: '4px 0 0', fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap' }}>{euros(Math.round(Number(v) || 0)).replace(',00', '')}</p>
-            <div className="jauge" style={{ marginTop: 8, height: 4 }}><span style={{ width: `${Math.max(((Number(v) || 0) / kmax) * 100, 2)}%`, background: c }} /></div>
-          </div>
-        ))}
-      </div>
-
       {data.epargne.length > 0 && (
-        <section className="carte">
-          <h2 className="cockpit-kicker" style={{ margin: '10px 0 2px' }}>Épargne</h2>
-          {data.epargne.map((e) => (
-            <div className="ligne" key={e.compte} style={{ minHeight: 44 }}><span style={{ flex: 1 }}>{e.compte}</span><span style={{ fontWeight: 600 }}>{euros(e.montant)}</span></div>
-          ))}
+        <section style={bloc(MENTHE, ENC_VERT)}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 style={{ ...titre, margin: 0, fontSize: 22 }}>Épargne</h2><span style={{ fontSize: 17, fontWeight: 700 }}>{euros(r.epargne)}</span></div>
+          <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {data.epargne.map((e, i) => (
+              <div key={e.compte} style={{ flex: `${Math.round(Math.max(Number(e.montant) / (totalEpargne || 1), 0.2) * 100)} 1 70px`, background: i === 0 ? VERT : '#fff', color: i === 0 ? '#fff' : ENC_VERT, borderRadius: 14, padding: 10, minWidth: 0 }}>
+                <p style={{ margin: 0, fontSize: 12 }}>{e.compte}</p><p style={{ margin: '2px 0 0', fontWeight: 700 }}>{euros(e.montant)}</p>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <button className="icone-btn" aria-label="Mois précédent" onClick={() => setMois(plusMois(mois, -1))}><Icone nom="gauche" /></button>
-        <strong style={{ fontSize: 16 }}>{fmtMois(debut)}</strong>
-        <button className="icone-btn" aria-label="Mois suivant" onClick={() => setMois(plusMois(mois, 1))} disabled={mois >= auj.slice(0, 7)} style={{ opacity: mois >= auj.slice(0, 7) ? 0.35 : 1 }}><Icone nom="droite" /></button>
-      </div>
-      <div className="grille2" style={{ gap: 8 }}>
-        <div className="carte pad" style={{ borderRadius: 16 }}><p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>Entrées reçues</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700, color: vue.entMois ? 'var(--vert)' : undefined }}>{vue.entMois ? '+' : ''}{euros(vue.entMois)}</p></div>
-        <div className="carte pad" style={{ borderRadius: 16 }}><p style={{ margin: 0, fontSize: 11, color: 'var(--gris)' }}>Dépenses</p><p style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700 }}>{vue.totalDep ? '−' : ''}{euros(vue.totalDep)}</p></div>
-      </div>
+      <nav aria-label="Mois" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <button type="button" className="puce" onClick={() => setMois(plusMois(mois, -1))} aria-label="Mois précédent"><Icone nom="gauche" taille={16} /></button>
+        <span aria-current="true" style={{ background: '#1B1A18', color: '#fff', borderRadius: 22, flex: 1, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 15 }}>{fmtMois(debut)}</span>
+        <button type="button" className="puce" onClick={() => setMois(plusMois(mois, 1))} disabled={mois >= auj.slice(0, 7)} style={{ opacity: mois >= auj.slice(0, 7) ? 0.35 : 1 }} aria-label="Mois suivant"><Icone nom="droite" taille={16} /></button>
+      </nav>
 
-      <section className="carte">
-        <h2 className="cockpit-kicker" style={{ margin: '10px 0 2px' }}>Opérations de {fmtMois(debut).toLowerCase()}</h2>
-        {vue.duMois.length === 0 && <p className="vide">Aucune opération.</p>}
-        {vue.duMois.map((o) => (
-          <div className="ligne" key={o.id} style={{ minHeight: 54 }}>
-            <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 10, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: teinte(o), background: `color-mix(in srgb, ${teinte(o)} 18%, transparent)` }}>{initiales(o)}</span>
-            <div className="corps">
-              <span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span>
-              <span className="sous">{fmtCourt(o.jour)} · {o.categorie}</span>
+      <section style={bloc('#fff', '#1B1A18')}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, paddingBottom: 12, borderBottom: '2px solid #1B1A18' }}>
+          <div><p style={{ margin: 0, fontSize: 12, color: 'var(--gris)', fontWeight: 600 }}>Entrées</p><p style={{ ...titre, margin: '2px 0 0', fontSize: 26, color: VERT }}>{vue.entMois ? '+' : ''}{rond(vue.entMois)}</p></div>
+          <div><p style={{ margin: 0, fontSize: 12, color: 'var(--gris)', fontWeight: 600 }}>Dépenses</p><p style={{ ...titre, margin: '2px 0 0', fontSize: 26 }}>{vue.totalDep ? '−' : ''}{rond(vue.totalDep)}</p></div>
+        </div>
+        {vue.duMois.length === 0 && <p className="vide">Aucune opération ce mois-ci.</p>}
+        {vue.duMois.map((o) => {
+          const [f, e] = tag(o)
+          return (
+            <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 50, borderBottom: '1px solid #EEEAE3' }}>
+              <span style={{ fontSize: 12, color: 'var(--gris)', width: 38, flex: 'none', fontVariantNumeric: 'tabular-nums' }}>{o.jour.slice(8, 10)}/{o.jour.slice(5, 7)}</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.libelle || o.categorie}</span>
+              <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 7px', borderRadius: 8, background: f, color: e, whiteSpace: 'nowrap' }}>{o.type === 'entree' ? 'Entrée' : o.categorie}</span>
+              <span style={{ fontWeight: 700, fontSize: 15, minWidth: 74, textAlign: 'right', color: SIGNE[o.type] > 0 ? VERT : undefined }}>{SIGNE[o.type] > 0 ? '+' : SIGNE[o.type] < 0 ? '−' : ''}{euros(o.montant)}</span>
             </div>
-            <span style={{ fontWeight: 700, color: SIGNE[o.type] > 0 ? 'var(--vert)' : 'var(--encre)' }}>{SIGNE[o.type] > 0 ? '+' : SIGNE[o.type] < 0 ? '−' : ''}{euros(o.montant)}</span>
-          </div>
-        ))}
+          )
+        })}
       </section>
 
-      <section className="carte pad">
-        <h2 className="cockpit-kicker" style={{ margin: '0 0 12px' }}>Dépenses par catégorie</h2>
-        {vue.parts.length === 0 ? <p className="vide">Aucune dépense ce mois-ci.</p> : <>
-          <div style={{ display: 'flex', height: 14, gap: 2, borderRadius: 7, overflow: 'hidden' }} role="img" aria-label={vue.parts.map((p) => `${p.nom} ${Math.round((p.valeur / vue.totalDep) * 100)} %`).join(', ')}>
-            {vue.parts.map((p) => <div key={p.nom} style={{ width: `${(p.valeur / vue.totalDep) * 100}%`, background: couleurCategorie(p.nom) }} />)}
+      <section style={bloc('#fff', '#1B1A18')}>
+        <h2 style={{ ...titre, margin: '0 0 12px', fontSize: 22 }}>Où part l'argent</h2>
+        {vue.parts.length === 0 ? <p className="vide">Aucune dépense ce mois-ci.</p> : (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }} role="img" aria-label={vue.parts.map((p) => `${p.nom} ${euros(p.valeur)}`).join(', ')}>
+            {[...vue.parts].sort((a, b) => b.valeur - a.valeur).map((p, i) => {
+              const part = p.valeur / vue.totalDep
+              const sombre = ['Sport', 'Courses', 'Santé', 'Autre'].includes(p.nom)
+              return (
+                <div key={p.nom} style={{ flex: `${Math.round(part * 100) + 1} 1 ${i === 0 ? 130 : 80}px`, minHeight: i < 2 ? 92 : 56, background: couleurCategorie(p.nom), color: sombre ? '#fff' : '#1B1A18', borderRadius: 14, padding: 10, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>{p.nom} · {Math.round(part * 100)} %</span>
+                  <span style={{ ...titre, fontSize: i < 2 ? 22 : 16 }}>{rond(p.valeur)}</span>
+                </div>
+              )
+            })}
           </div>
-          <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px', fontSize: 13 }}>
-            {vue.parts.map((p) => (
-              <span key={p.nom} style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: couleurCategorie(p.nom), flex: 'none' }} />{p.nom} · {euros(p.valeur).replace(',00', '')}</span>
-            ))}
-          </div>
-        </>}
+        )}
       </section>
-      {vue.jauges.length > 0 && <section className="carte pad">
-        <h2 className="cockpit-kicker" style={{ margin: '0 0 12px' }}>Budget prévu / dépensé</h2>
+      {vue.jauges.length > 0 && <section style={bloc('#fff', '#1B1A18')}>
+        <h2 style={{ ...titre, margin: '0 0 12px', fontSize: 22 }}>Budget prévu / dépensé</h2>
         <Jauges lignes={vue.jauges} />
       </section>}
 
-      {data.charges.length > 0 && <CarteCharges charges={data.charges} ops={data.ops} mois={debut} onRegler={membre.admin ? (charge, op) => setReglement(op ? { op } : { charge, mois: debut }) : undefined} />}
+      {data.charges.length > 0 && <TicketFixes charges={data.charges} ops={data.ops} mois={debut} onRegler={membre.admin ? (charge, op) => setReglement(op ? { op } : { charge, mois: debut }) : undefined} />}
 
       {vue.attente.length > 0 && (
-        <section className="carte pad">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 className="cockpit-kicker" style={{ margin: 0 }}>À recevoir</h2><span style={{ fontSize: 13, fontWeight: 700, color: 'var(--bleu)' }}>{euros(vue.attente.reduce((t, o) => t + Number(o.montant), 0))}</span></div>
+        <section style={bloc(BLEU, ENC_BLEU)}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 style={{ ...titre, margin: 0, fontSize: 22 }}>À recevoir</h2><span style={{ fontSize: 17, fontWeight: 700 }}>{rond(attenteTotal)}</span></div>
           {vue.attente.map((o) => (
-            <div key={o.id} style={{ marginTop: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div className="corps" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}><span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span><span style={{ fontSize: 12, color: 'var(--gris)' }}>{o.categorie} · depuis le {fmtCourt(o.jour)}</span></div>
-                <strong style={{ whiteSpace: 'nowrap' }}>{euros(o.montant)}</strong>
-                {membre.admin && <button type="button" className="puce accent" style={{ minHeight: 36, padding: '0 12px', borderRadius: 10 }} onClick={() => setReglement({ op: o })}>Reçu</button>}
-              </div>
-              <div className="jauge" style={{ marginTop: 6 }}><span style={{ width: `${(Number(o.montant) / attenteMax) * 100}%`, background: 'var(--bleu)' }} /></div>
+            <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, borderBottom: '1px solid #BCD0FA' }}>
+              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}><span style={{ fontSize: 15, fontWeight: 600 }}>{o.libelle || o.categorie}</span><span style={{ fontSize: 12 }}>{o.categorie} · depuis le {fmtCourt(o.jour)}</span></span>
+              <strong style={{ whiteSpace: 'nowrap' }}>{rond(o.montant)}</strong>
+              {membre.admin && <button type="button" onClick={() => setReglement({ op: o })} style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: 0, background: '#1D4ED8', color: '#fff', fontWeight: 600, fontSize: 13 }}>Reçu</button>}
             </div>
           ))}
         </section>
       )}
 
-      {data.dettes.some((d) => Number(d.restant) > 0) && <CarteDettes dettes={data.dettes} />}
+      {dettes.length > 0 && (
+        <section style={bloc(ORANGE, ENC_ORANGE)}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 style={{ ...titre, margin: 0, fontSize: 22 }}>Dettes</h2><span style={{ fontSize: 17, fontWeight: 700 }}>{euros(totalDettes)}</span></div>
+          <div style={{ marginTop: 12, display: 'flex', height: 18, gap: 2, borderRadius: 9, overflow: 'hidden' }} role="img" aria-label={dettes.map((d) => `${d.nom} ${euros(d.restant)}`).join(', ')}>
+            {dettes.map((d, i) => <div key={d.id} style={{ width: `${(Number(d.restant) / totalDettes) * 100}%`, background: teintesDettes[i % teintesDettes.length] }} />)}
+          </div>
+          <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
+            {dettes.map((d, i) => {
+              const fait = Number(d.total) > 0 ? Math.round((1 - Number(d.restant) / Number(d.total)) * 100) : 0
+              return (
+                <span key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: 3, background: teintesDettes[i % teintesDettes.length], flex: 'none' }} />
+                  <span style={{ flex: 1, minWidth: 0 }}>{d.nom}{d.creancier ? ` · ${d.creancier}` : ''}<span style={{ display: 'block', fontSize: 12, opacity: 0.8 }}>{fait} % remboursé</span></span>
+                  <strong style={{ whiteSpace: 'nowrap' }}>{euros(d.restant)}</strong>
+                </span>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
-      <section style={{ background: 'var(--lime)', color: '#0F1012', borderRadius: 22, padding: 20 }}>
-        <p className="cockpit-kicker" style={{ color: '#0F1012' }}>Solde net prévu</p>
-        <p className="cockpit-chiffre" style={{ margin: '6px 0 4px', fontSize: 36 }}>{euros(r.solde_a_venir)}</p>
-        <p style={{ margin: 0, fontSize: 13 }}>Solde + à recevoir − dettes − charges à venir</p>
+      <section style={{ ...bloc('#1B1A18', '#fff'), padding: '22px 20px' }}>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#CFC9BE' }}>Solde net prévu</p>
+        <p style={{ ...titre, margin: '2px 0 0', fontSize: 44, letterSpacing: -1.5, lineHeight: 1.05, color: Number(r.solde_a_venir) < 0 ? '#FFB4A8' : '#fff' }}>{euros(r.solde_a_venir)}</p>
+        <p style={{ margin: '8px 0 0', fontSize: 13, color: '#CFC9BE' }}>Solde + à recevoir − dettes − charges à venir</p>
       </section>
 
-      <section className="carte pad">
-        <h2 className="cockpit-kicker" style={{ margin: '0 0 12px' }}>Évolution du solde</h2>
+      <section style={bloc('#fff', '#1B1A18')}>
+        <h2 style={{ ...titre, margin: '0 0 12px', fontSize: 22 }}>Évolution du solde</h2>
         {vue.courbe.length > 1 ? <Courbe points={vue.courbe} libelle="Évolution du solde du compte" /> : <p className="vide">La courbe apparaît après le premier jour de suivi.</p>}
       </section>
-      <section className="carte pad">
-        <h2 className="cockpit-kicker" style={{ margin: '0 0 12px' }}>Entrées et dépenses par mois</h2>
+      <section style={bloc('#fff', '#1B1A18')}>
+        <h2 style={{ ...titre, margin: '0 0 12px', fontSize: 22 }}>Entrées et dépenses par mois</h2>
         {vue.moisListe.some((m) => m.entrees || m.depenses) ? <BarresMois mois={vue.moisListe} /> : <p className="vide">Le graphique apparaît après tes premières opérations.</p>}
       </section>
       {reglement && <FormReglement {...reglement} onFermer={() => setReglement(null)} onFini={(t) => { setReglement(null); recharger(); toast(t) }} />}
       {saisie && <FormOperation op={{}} dettes={data.dettes} onFermer={() => setSaisie(false)} onFini={() => { setSaisie(false); recharger(); toast('Opération enregistrée') }} />}
     </>
+  )
+}
+
+// Fixes façon « ticket de caisse » : revenus et charges du mois, points de conduite, reste en bas, Reçu / Payé.
+function TicketFixes({ charges, ops = [], mois, onRegler }) {
+  const actives = charges.filter((c) => c.actif)
+  const somme = (l) => l.reduce((s, c) => s + Number(c.montant), 0)
+  const reste = somme(actives.filter((c) => c.type === 'entree')) - somme(actives.filter((c) => c.type !== 'entree'))
+  const lignes = [...charges.filter((c) => c.type === 'entree'), ...charges.filter((c) => c.type !== 'entree')]
+  const mono = "ui-monospace, 'SF Mono', Menlo, monospace"
+  return (
+    <section style={{ background: '#FFFDF7', border: '2px dashed #D8D2C7', borderRadius: 20, padding: '18px 18px', fontFamily: mono, fontSize: 13 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: 'var(--titre)' }}>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Ticket du mois</h2><span style={{ fontSize: 13, color: 'var(--gris)', fontFamily: 'Inter, sans-serif' }}>les fixes</span>
+      </div>
+      {lignes.map((c) => {
+        const entree = c.type === 'entree'
+        const op = mois ? ops.find((x) => x.charge_id === c.id && x.charge_mois === mois) : null
+        const regle = op?.statut === 'debite'
+        return (
+          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 38, opacity: c.actif ? 1 : 0.4 }}>
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '45%' }}>{entree ? c.libelle.toUpperCase() : c.libelle}</span>
+            <span style={{ flex: 1, minWidth: 8, borderBottom: '2px dotted #CFC9BE', transform: 'translateY(-4px)' }} />
+            <span style={{ fontWeight: 600, color: entree ? '#1F6F5C' : '#1B1A18', whiteSpace: 'nowrap' }}>{entree ? '+' : '−'}{Number(c.montant).toFixed(2).replace('.', ',')}</span>
+            {regle ? <span style={{ fontSize: 11, color: '#1F6F5C', fontWeight: 700, width: 48, textAlign: 'right' }}>✓ {op.jour.slice(8, 10)}/{op.jour.slice(5, 7)}</span>
+              : onRegler && c.actif ? <button type="button" onClick={() => onRegler(c, op)} style={{ width: 48, minHeight: 30, borderRadius: 15, border: '1px solid #1B1A18', background: entree ? '#1B1A18' : 'transparent', color: entree ? '#fff' : '#1B1A18', fontSize: 11, fontWeight: 700, fontFamily: 'Inter, sans-serif' }}>{entree ? 'Reçu' : 'Payé'}</button>
+              : <span style={{ width: 48 }} />}
+          </div>
+        )
+      })}
+      <div style={{ marginTop: 8, paddingTop: 10, borderTop: '2px solid #1B1A18', display: 'flex', justifyContent: 'space-between', fontSize: 15, fontWeight: 600 }}>
+        <span>RESTE</span><span style={{ color: reste < 0 ? '#B42318' : undefined }}>{reste.toFixed(2).replace('.', ',')} €</span>
+      </div>
+    </section>
   )
 }
 

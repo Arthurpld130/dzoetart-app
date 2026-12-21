@@ -12,7 +12,7 @@ import Rappels from './pages/Rappels.jsx'
 import Admin from './pages/Admin.jsx'
 
 const PAGES = { '': Accueil, agenda: Agenda, taches: Taches, repas: Repas, courses: Courses, budget: Budget, rappels: Rappels, admin: Admin }
-const NAV = [['', 'accueil', 'Accueil'], ['agenda', 'agenda', 'Agenda'], ['repas', 'repas', 'Repas'], ['courses', 'courses', 'Courses'], ['taches', 'taches', 'Tâches']]
+const NAV = [['', 'accueil', 'Accueil'], ['agenda', 'agenda', 'Agenda'], ['repas', 'repas', 'Repas'], ['courses', 'courses', 'Courses'], ['taches', 'taches', 'Tâches'], ['budget', 'budget', 'Budget']]
 
 const routeActuelle = () => location.hash.replace(/^#\/?/, '').split('?')[0]
 
