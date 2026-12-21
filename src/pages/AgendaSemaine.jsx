@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, ok, useDonnees } from '../lib/api.js'
-import { plusJours, lundiDe, semaine, parse, isoDow, JOURS_COURTS, fmtMois, fmtHeure } from '../lib/dates.js'
+import { plusJours, lundiDe, semaine, parse, isoDow, JOURS_COURTS, fmtMois, fmtHeure, couvre } from '../lib/dates.js'
 import { Icone } from '../ui.jsx'
 
 // Créneaux par défaut de l'entraînement quand aucune heure n'est saisie.
@@ -69,7 +69,7 @@ export default function AgendaSemaine({ auj, depart, onChoisir }) {
 
   const { data } = useDonnees(async () => {
     const [evts, ptype, pjour] = await Promise.all([
-      sb.from('evenements').select('*').gte('jour', lundi).lte('jour', fin).order('heure', { nullsFirst: true }).then(ok),
+      sb.from('evenements').select('*').lte('jour', fin).or(`jour.gte.${lundi},jour_fin.gte.${lundi}`).order('heure', { nullsFirst: true }).then(ok),
       sb.from('planning_type').select('*').then(ok),
       sb.from('planning_jour').select('*').gte('jour', lundi).lte('jour', fin).then(ok),
     ])
@@ -94,7 +94,7 @@ export default function AgendaSemaine({ auj, depart, onChoisir }) {
           const pa = planning('arthur', j), pz = planning('zoe', j)
           const art = texteArt(pa, true)
           const zoe = texteZoe(pz)
-          const evts = data.evts.filter((e) => e.jour === j)
+          const evts = data.evts.filter((e) => couvre(e, j))
           const estAuj = j === auj
           return (
             <button key={j} type="button" onClick={() => onChoisir(j)} aria-label={`Voir le ${parse(j).getDate()}`}
@@ -110,7 +110,7 @@ export default function AgendaSemaine({ auj, depart, onChoisir }) {
                 {evts.length > 0 && (
                   <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                     {evts.map((e) => (
-                      <span key={e.id} style={{ fontSize: 12, padding: '3px 8px', borderRadius: 8, background: couleur[e.pour], color: '#fff', fontWeight: 600 }}>{e.heure ? fmtHeure(e.heure) + ' ' : ''}{e.titre}</span>
+                      <span key={e.id} style={{ fontSize: 12, padding: '3px 8px', borderRadius: 8, background: couleur[e.pour], color: '#fff', fontWeight: 600 }}>{e.heure && e.jour === j ? fmtHeure(e.heure) + ' ' : ''}{e.titre}</span>
                     ))}
                   </span>
                 )}

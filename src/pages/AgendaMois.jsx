@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, ok, useDonnees } from '../lib/api.js'
-import { plusJours, lundiDe, parse, LETTRES, fmtMois, fmtHeure } from '../lib/dates.js'
+import { plusJours, lundiDe, parse, LETTRES, fmtMois, fmtHeure, couvre } from '../lib/dates.js'
 import { Icone } from '../ui.jsx'
 
 // Vue mois façon Google Agenda, événements seulement : chaque jour coupé en deux, Art à gauche (bleu), Zoé à droite (orange).
@@ -23,15 +23,15 @@ export default function AgendaMois({ auj, depart, onChoisir }) {
 
   // Mois : seulement les événements de l'agenda.
   const { data } = useDonnees(async () => ({
-    evts: await sb.from('evenements').select('*').gte('jour', debut).lte('jour', fin).order('heure', { nullsFirst: true }).then(ok),
+    evts: await sb.from('evenements').select('*').lte('jour', fin).or(`jour.gte.${debut},jour_fin.gte.${debut}`).order('heure', { nullsFirst: true }).then(ok),
   }), [debut, fin], ['evenements'])
 
   // Événements d'un jour, rangés par côté : arthur | zoe | deux.
   function cotes(j) {
     const c = { arthur: [], zoe: [], deux: [] }
     if (!data) return c
-    for (const e of data.evts.filter((e) => e.jour === j))
-      c[e.pour].push({ k: 'e' + e.id, texte: (e.heure ? fmtHeure(e.heure) + ' ' : '') + e.titre, genre: 'evenement' })
+    for (const e of data.evts.filter((e) => couvre(e, j)))
+      c[e.pour].push({ k: 'e' + e.id, texte: (e.heure && e.jour === j ? fmtHeure(e.heure) + ' ' : '') + e.titre, genre: 'evenement' })
     return c
   }
 

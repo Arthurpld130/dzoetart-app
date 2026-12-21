@@ -46,3 +46,6 @@ export function libelleFrequence(r) {
 }
 
 export const euros = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(n) || 0)
+
+// Un événement couvre-t-il ce jour ? (jour_fin facultatif, pour les événements sur plusieurs jours)
+export const couvre = (e, j) => e.jour <= j && j <= (e.jour_fin || e.jour)
