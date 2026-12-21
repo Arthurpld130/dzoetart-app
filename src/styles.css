@@ -161,3 +161,12 @@ body.cockpit .carte { border-radius: 22px; }
 .cockpit-chiffre { font-family: var(--titre); font-weight: 800; letter-spacing: -1px; line-height: 1; }
 .jauge { height: 6px; border-radius: 3px; background: var(--gris-clair); overflow: hidden; }
 .jauge > span { display: block; height: 100%; border-radius: 3px; }
+
+/* Accueil : photo en couverture, bord à bord, le solde vient se poser dessus */
+.couverture { position: relative; margin: calc(-1 * (env(safe-area-inset-top) + 20px)) -20px -84px; height: calc(env(safe-area-inset-top) + 290px); overflow: hidden; background: #8C9886; border-radius: 0 0 28px 28px; }
+.couverture img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; display: block; }
+.couverture::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,0.25) 0, transparent 30%, transparent 40%, rgba(0,0,0,0.55) 100%); pointer-events: none; }
+.couverture .icone-btn { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 14px); right: 16px; background: rgba(255,255,255,0.85); }
+.couverture-texte { position: absolute; z-index: 2; left: 20px; right: 20px; bottom: 96px; color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,0.35); }
+.couverture-texte p { margin: 0; font-size: 13px; opacity: 0.92; }
+.couverture-texte h1 { margin: 2px 0 0; font-family: var(--titre); font-weight: 800; font-size: 32px; letter-spacing: -0.5px; line-height: 1.05; }
