@@ -3,7 +3,7 @@ import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, lundiDe, semaine, parse, isoDow, JOURS, JOURS_COURTS, fmtJourMaj, fmtMois, fmtHeure, tombeLe } from '../lib/dates.js'
 import { Icone, EnTete, Feuille, Segments, useToast, nomPour } from '../ui.jsx'
 import AgendaMois from './AgendaMois.jsx'
-import AgendaSemaine, { plages, enMin, hhmm, MATIN, APREM } from './AgendaSemaine.jsx'
+import AgendaSemaine, { plages, enMin, hhmm, texteArt, texteZoe, blocsArt, blocsZoe } from './AgendaSemaine.jsx'
 
 const COULEURS = { tache: '#1F6F5C', repas: '#A16207', evenement: '#1D4ED8', rappel: '#5B4B8A' }
 
@@ -39,7 +39,7 @@ export default function Agenda({ membre }) {
     const type = data.ptype.find((p) => p.qui === qui && p.dow === isoDow(j))
     return type ? { ...type, special: false } : null
   }
-  const texteEntrainement = (p) => [p?.matin?.trim() && `Matin : ${p.matin.trim()}`, p?.aprem?.trim() && `A.M : ${p.aprem.trim()}`].filter(Boolean).join(' / ')
+  const texteEntrainement = (p) => texteArt(p)
 
   function elements(j) {
     if (!data) return []
@@ -110,7 +110,7 @@ export default function Agenda({ membre }) {
         const pa = planning('arthur', choisi), pz = planning('zoe', choisi)
         const lignes = [
           { qui: 'arthur', nom: 'Entraînement de Art', texte: texteEntrainement(pa), p: pa },
-          { qui: 'zoe', nom: 'Planning Dzo', texte: pz?.horaires?.trim() || '', p: pz },
+          { qui: 'zoe', nom: 'Planning Dzo', texte: texteZoe(pz), p: pz },
         ]
         return (
           <section className="carte">
@@ -195,36 +195,73 @@ function FormPlanning({ qui, jour, p, onFermer, onFini }) {
   const toast = useToast()
   const arthur = qui === 'arthur'
   const jourSemaine = JOURS[isoDow(jour) - 1]
+  const h = (t) => (t ? t.slice(0, 5) : '')
+  // Ancien format de Zoé (« 9:45 - 17:00 + … » sans heures) : on pré-remplit début / fin depuis le texte.
+  const ancien = !arthur && !p?.d1 && !p?.f1 && p?.horaires ? plages(p.horaires.split('+')[0], '')[0] : null
   const [portee, setPortee] = useState(p?.special ? 'jour' : 'semaine')
+  const [statut, setStatut] = useState(p?.statut || 'normal')
   const [matin, setMatin] = useState(p?.matin || '')
   const [aprem, setAprem] = useState(p?.aprem || '')
-  const [horaires, setHoraires] = useState(p?.horaires || '')
+  const [d1, setD1] = useState(h(p?.d1) || (ancien ? hhmm(ancien.debut).padStart(5, '0') : ''))
+  const [f1, setF1] = useState(h(p?.f1) || (ancien ? hhmm(ancien.fin).padStart(5, '0') : ''))
+  const [d2, setD2] = useState(h(p?.d2))
+  const [f2, setF2] = useState(h(p?.f2))
+  const [autre, setAutre] = useState(ancien ? p.horaires.split('+').slice(1).join('+').replace(/[()]/g, '').trim() : p?.horaires || '')
+  const [jusqua, setJusqua] = useState(jour)
+  const periode = portee === 'jour' && statut !== 'normal'
+  const erreur = [[d1, f1], [d2, f2]].some(([d, f]) => d && f && f <= d)
   async function enregistrer(e) {
     e.preventDefault()
-    const valeurs = arthur ? { matin: matin.trim(), aprem: aprem.trim() } : { horaires: horaires.trim() }
+    if (erreur) return
+    const vide = { matin: '', aprem: '', horaires: '', d1: null, f1: null, d2: null, f2: null }
+    const valeurs = { ...vide, statut, ...(statut !== 'normal' ? {} : arthur
+      ? { matin: matin.trim(), aprem: aprem.trim(), d1: d1 || null, f1: f1 || null, d2: d2 || null, f2: f2 || null }
+      : { d1: d1 || null, f1: f1 || null, horaires: autre.trim() }) }
     try {
-      if (portee === 'jour') ok(await sb.from('planning_jour').upsert({ qui, jour, matin: '', aprem: '', horaires: '', ...valeurs }))
-      else {
-        ok(await sb.from('planning_type').upsert({ qui, dow: isoDow(jour), matin: '', aprem: '', horaires: '', ...valeurs }))
+      if (portee === 'jour') {
+        const fin = periode && jusqua > jour ? jusqua : jour
+        const lignes = []
+        for (let j = jour; j <= fin && lignes.length < 120; j = plusJours(j, 1)) lignes.push({ qui, jour: j, ...valeurs })
+        ok(await sb.from('planning_jour').upsert(lignes))
+      } else {
+        ok(await sb.from('planning_type').upsert({ qui, dow: isoDow(jour), ...valeurs }))
         ok(await sb.from('planning_jour').delete().eq('qui', qui).eq('jour', jour))
       }
       onFini()
     } catch (err) { toast(message(err)) }
   }
+  const heure = (label, v, set) => <label className="champ" style={{ minWidth: 0 }}><span>{label}</span><input className="saisie" type="time" step="300" value={v} onChange={(e) => set(e.target.value)} /></label>
+  const ligneCreneau = (titre, act, setAct, ph, d, setD, f, setF) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, borderRadius: 14, background: 'var(--arthur-bg)' }}>
+      <label className="champ"><span>{titre}</span><input className="saisie" value={act} onChange={(e) => setAct(e.target.value)} maxLength={120} placeholder={ph} /></label>
+      <div className="grille2">{heure('Début', d, setD)}{heure('Fin', f, setF)}</div>
+    </div>
+  )
   return (
     <Feuille titre={arthur ? 'Entraînement de Art' : 'Planning Dzo'} onFermer={onFermer}>
       <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="champ"><span>Pour</span><Segments label="Pour" options={[['semaine', `Chaque ${jourSemaine}`], ['jour', `Le ${parse(jour).getDate()} seulement`]]} valeur={portee} onChange={setPortee} /></div>
-        {arthur ? (
-          <div className="grille2">
-            <label className="champ"><span>Matin</span><input className="saisie" value={matin} onChange={(e) => setMatin(e.target.value)} maxLength={120} placeholder="Ex. Sprint" /></label>
-            <label className="champ"><span>Après-midi</span><input className="saisie" value={aprem} onChange={(e) => setAprem(e.target.value)} maxLength={120} placeholder="Ex. Muscu" /></label>
-          </div>
+        <div className="champ"><span>Ce jour-là</span><Segments label="Type de journée" options={[['normal', arthur ? 'Entraînement' : 'Travail'], ['repos', 'Repos'], ['vacances', 'Vacances']]} valeur={statut} onChange={setStatut} /></div>
+        {statut === 'normal' && (arthur ? (
+          <>
+            {ligneCreneau('Matin', matin, setMatin, 'Ex. Sprint', d1, setD1, f1, setF1)}
+            {ligneCreneau('Après-midi', aprem, setAprem, 'Ex. Muscu', d2, setD2, f2, setF2)}
+          </>
         ) : (
-          <label className="champ"><span>Horaires</span><input className="saisie" value={horaires} onChange={(e) => setHoraires(e.target.value)} maxLength={160} placeholder="Ex. 9h - 17h + visite (17h/17h30)" /></label>
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, borderRadius: 14, background: 'var(--zoe-bg)' }}>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>Travail</span>
+              <div className="grille2">{heure('Début', d1, setD1)}{heure('Fin', f1, setF1)}</div>
+            </div>
+            <label className="champ"><span>En plus (facultatif)</span><input className="saisie" value={autre} onChange={(e) => setAutre(e.target.value)} maxLength={160} placeholder="Ex. Visite 17h-17h30" /></label>
+          </>
+        ))}
+        {erreur && <p style={{ margin: 0, fontSize: 13, color: '#B42318' }}>L'heure de fin doit être après l'heure de début.</p>}
+        {periode && (
+          <label className="champ"><span>{statut === 'vacances' ? 'Vacances jusqu\'au (inclus)' : 'Jusqu\'au (inclus)'}</span><input className="saisie" type="date" value={jusqua} min={jour} onChange={(e) => setJusqua(e.target.value || jour)} /></label>
         )}
-        <p style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>Apparaît chaque matin dans la notification du jour. Laisse vide pour ne rien afficher.</p>
-        <button className="btn">Enregistrer</button>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>{statut === 'normal' ? 'Apparaît chaque matin dans la notification du jour et dans l\'agenda à ces heures.' : `La notification et l'agenda afficheront « ${statut === 'repos' ? 'Repos' : 'Vacances'} » ${portee === 'semaine' ? `tous les ${jourSemaine}s` : periode && jusqua > jour ? 'sur toute la période' : 'ce jour-là'}.`}</p>
+        <button className="btn" disabled={erreur}>Enregistrer</button>
       </form>
     </Feuille>
   )
@@ -236,14 +273,9 @@ function LigneDuTemps({ j, auj, data, planning, onEvt }) {
   const [maintenant, setMaintenant] = useState(() => new Date())
   useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 60000); return () => clearInterval(t) }, [])
   const blocs = { arthur: [], zoe: [], deux: [] }, journee = []
-  const pa = planning('arthur', j)
-  if (pa) for (const [txt, def] of [[pa.matin, MATIN], [pa.aprem, APREM]]) {
-    const t = txt?.trim(); if (!t) continue
-    const p = plages(t, t)
-    blocs.arthur.push(...(p.length ? p : [{ debut: def[0], fin: def[1], titre: t }]).map((x) => ({ ...x, genre: 'travail' })))
-  }
-  const pz = planning('zoe', j)
-  if (pz?.horaires?.trim()) blocs.zoe.push(...plages(pz.horaires, 'Travail').map((x) => ({ ...x, genre: 'travail' })))
+  const etat = { arthur: planning('arthur', j)?.statut, zoe: planning('zoe', j)?.statut }
+  blocs.arthur.push(...blocsArt(planning('arthur', j)).map((x) => ({ ...x, genre: 'travail' })))
+  blocs.zoe.push(...blocsZoe(planning('zoe', j)).map((x) => ({ ...x, genre: 'travail' })))
   for (const e of data.evts.filter((e) => e.jour === j)) {
     if (!e.heure) { journee.push(e); continue }
     const d = enMin(...e.heure.split(':'))
@@ -263,7 +295,7 @@ function LigneDuTemps({ j, auj, data, planning, onEvt }) {
       : <span key={qui + i} style={style}>{contenu}</span>
   }
   const nowMin = maintenant.getHours() * 60 + maintenant.getMinutes()
-  const vide = !blocs.arthur.length && !blocs.zoe.length && !blocs.deux.length && !journee.length
+  const vide = !blocs.arthur.length && !blocs.zoe.length && !blocs.deux.length && !journee.length && !etat.arthur?.match(/repos|vacances/) && !etat.zoe?.match(/repos|vacances/)
   return (
     <section className="carte" style={{ padding: '12px 12px 10px' }}>
       <div style={{ display: 'grid', gridTemplateColumns: '30px 1fr 1fr', gap: 6, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
@@ -286,7 +318,14 @@ function LigneDuTemps({ j, auj, data, planning, onEvt }) {
         </div>
         <div style={{ position: 'relative' }}>
           <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-            {['arthur', 'zoe'].map((qui) => <div key={qui} style={{ position: 'relative' }}>{blocs[qui].map(bloc(qui))}</div>)}
+            {['arthur', 'zoe'].map((qui) => (
+              <div key={qui} style={{ position: 'relative' }}>
+                {(etat[qui] === 'repos' || etat[qui] === 'vacances') && (
+                  <span style={{ position: 'absolute', inset: '1px 0', borderRadius: 8, background: `repeating-linear-gradient(135deg, ${fond[qui]} 0 8px, transparent 8px 16px)`, color: couleur[qui], display: 'flex', justifyContent: 'center', paddingTop: 10, fontSize: 13, fontWeight: 700 }}>{etat[qui] === 'repos' ? 'Repos' : 'Vacances'}</span>
+                )}
+                {blocs[qui].map(bloc(qui))}
+              </div>
+            ))}
           </div>
           <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{blocs.deux.map(bloc('deux'))}</div>
           {j === auj && nowMin >= H0 * 60 && nowMin <= H1 * 60 && (

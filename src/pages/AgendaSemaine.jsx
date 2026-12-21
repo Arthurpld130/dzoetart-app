@@ -23,6 +23,44 @@ export function plages(texte, defaut) {
   return out
 }
 
+// ---- Planning : textes et blocs à partir d'une ligne (semaine type ou jour précis) ----
+const ST = { repos: 'Repos', vacances: 'Vacances' }
+export const fmtH = (t) => (t ? t.slice(0, 5).replace(/^0/, '').replace(':', 'h').replace(/h00$/, 'h') : '')
+export const plageTxt = (d, f) => (d && f ? `${fmtH(d)}-${fmtH(f)}` : d ? `dès ${fmtH(d)}` : f ? `jusqu'à ${fmtH(f)}` : '')
+const creneau = (act, d, f) => { const a = act?.trim(); const h = plageTxt(d, f); return a && h ? `${a} (${h})` : a || h }
+export function texteArt(p, court = false) {
+  if (!p) return ''
+  if (ST[p.statut]) return ST[p.statut]
+  const m = creneau(p.matin, p.d1, p.f1), am = creneau(p.aprem, p.d2, p.f2)
+  return court ? [m, am].filter(Boolean).join(' · ') : [m && `Matin : ${m}`, am && `A.M : ${am}`].filter(Boolean).join(' / ')
+}
+export function texteZoe(p) {
+  if (!p) return ''
+  if (ST[p.statut]) return ST[p.statut]
+  return [plageTxt(p.d1, p.f1), p.horaires?.trim()].filter(Boolean).join(' + ')
+}
+const enMinT = (t) => (t ? enMin(...t.split(':')) : null)
+export function blocsArt(p) {
+  if (!p || (p.statut || 'normal') !== 'normal') return []
+  const out = []
+  for (const [act, d, f, def] of [[p.matin, p.d1, p.f1, MATIN], [p.aprem, p.d2, p.f2, APREM]]) {
+    const a = act?.trim(); const dm = enMinT(d), fm = enMinT(f)
+    if (!a && dm == null && fm == null) continue
+    if (dm != null || fm != null) { const debut = dm ?? (fm - 60), fin = fm ?? (dm + 60); out.push({ debut, fin: Math.max(fin, debut + 15), titre: a || 'Entraînement' }); continue }
+    const pl = plages(a, a)
+    out.push(...(pl.length ? pl : [{ debut: def[0], fin: def[1], titre: a }]))
+  }
+  return out
+}
+export function blocsZoe(p) {
+  if (!p || (p.statut || 'normal') !== 'normal') return []
+  const out = []
+  const dm = enMinT(p.d1), fm = enMinT(p.f1)
+  if (dm != null || fm != null) out.push({ debut: dm ?? (fm - 60), fin: fm ?? (dm + 60), titre: 'Travail' })
+  if (p.horaires?.trim()) out.push(...plages(p.horaires, out.length ? 'Autre' : 'Travail'))
+  return out
+}
+
 // Semaine en liste (piste C) : un jour par ligne, la case d'Art et celle de Zoé côte à côte, puis les rendez-vous.
 export default function AgendaSemaine({ auj, depart, onChoisir }) {
   const [lundi, setLundi] = useState(lundiDe(depart))
@@ -54,8 +92,8 @@ export default function AgendaSemaine({ auj, depart, onChoisir }) {
         {!data && <p className="vide">Chargement…</p>}
         {data && jours.map((j, i) => {
           const pa = planning('arthur', j), pz = planning('zoe', j)
-          const art = [pa?.matin, pa?.aprem].map((x) => x?.trim()).filter(Boolean).join(' · ')
-          const zoe = pz?.horaires?.trim()
+          const art = texteArt(pa, true)
+          const zoe = texteZoe(pz)
           const evts = data.evts.filter((e) => e.jour === j)
           const estAuj = j === auj
           return (
