@@ -3,9 +3,15 @@
 import { useState } from 'react'
 import { euros } from './lib/dates.js'
 
-export const CATEGORIES_DEPENSES = ['Courses', 'Logement', 'Transport', 'Abonnements', 'Loisirs', 'Santé', 'Sport', 'Autre']
-const PALETTE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
-export const couleurCategorie = (c) => PALETTE[Math.max(0, CATEGORIES_DEPENSES.indexOf(c)) % PALETTE.length]
+export const CATEGORIES_DEPENSES = ['Courses', 'Logement', 'Transport', 'Abonnements', 'Loisirs', 'Santé', 'Sport', 'Autre', 'Restaurants / sorties', 'Déplacements compétitions', 'Vêtements', 'Cadeaux', 'Maison']
+// Une couleur fixe par catégorie (la couleur suit la catégorie, jamais son rang). Les 8 premières : palette validée ;
+// les 5 ajoutées le 28/12/2026 : teintes foncées des mêmes familles, toujours accompagnées de leur nom (tuiles, étiquettes).
+const COULEURS = {
+  Courses: '#257de0', Logement: '#f47230', Transport: '#00b894', Abonnements: '#f2a600', Loisirs: '#ee7fac', Santé: '#008a17', Sport: '#6a4ce2', Autre: '#ec4647',
+  'Restaurants / sorties': '#b8501c', 'Déplacements compétitions': '#1757ac', Vêtements: '#b0306a', Cadeaux: '#9a6b00', Maison: '#00806a',
+}
+export const COULEURS_SOMBRES = ['Sport', 'Courses', 'Santé', 'Autre', 'Restaurants / sorties', 'Déplacements compétitions', 'Vêtements', 'Cadeaux', 'Maison']
+export const couleurCategorie = (c) => COULEURS[c] || '#8A857C'
 export const SERIE_ENTREES = '#257de0'
 export const SERIE_DEPENSES = '#f47230'
 

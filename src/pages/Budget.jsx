@@ -1,14 +1,14 @@
 import { useState, useMemo } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, fmtMois, fmtCourt, euros } from '../lib/dates.js'
-import { Anneau, Courbe, BarresMois, Jauges, CATEGORIES_DEPENSES, couleurCategorie } from '../charts.jsx'
+import { Anneau, Courbe, BarresMois, Jauges, CATEGORIES_DEPENSES, COULEURS_SOMBRES, couleurCategorie } from '../charts.jsx'
 
 const plusMois = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 const nomMoisCourt = (m) => ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][Number(m.slice(5, 7)) - 1]
 import { Icone, EnTete, Feuille, Segments, Puces, useToast } from '../ui.jsx'
 
-export const CATEGORIES = ['Courses', 'Logement', 'Transport', 'Abonnements', 'Loisirs', 'Santé', 'Sport', 'Épargne', 'Autre']
-export const CATEGORIES_ENTREES = ['Rémunération / salaire', 'Primes de course', 'Sponsoring', 'Académie', 'Aides et bourses', 'Remboursements reçus', 'Autres entrées']
+export const CATEGORIES = ['Courses', 'Restaurants / sorties', 'Logement', 'Maison', 'Transport', 'Déplacements compétitions', 'Abonnements', 'Loisirs', 'Vêtements', 'Cadeaux', 'Santé', 'Sport', 'Épargne', 'Autre']
+export const CATEGORIES_ENTREES = ['Rémunération / salaire', 'Primes de course', 'Sponsoring', 'Académie', 'Aides et bourses', 'Remboursements reçus', 'Ventes (matériel, Vinted…)', 'Autres entrées']
 export const TYPES = [['depense', 'Dépense'], ['entree', 'Entrée'], ['remboursement', 'Rembourser']]
 export const SIGNE = { depense: -1, remboursement: -1, entree: 1, dette: 0 }
 
@@ -186,7 +186,7 @@ function BudgetArthur({ membre }) {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }} role="img" aria-label={vue.parts.map((p) => `${p.nom} ${euros(p.valeur)}`).join(', ')}>
             {[...vue.parts].sort((a, b) => b.valeur - a.valeur).map((p, i) => {
               const part = p.valeur / vue.totalDep
-              const sombre = ['Sport', 'Courses', 'Santé', 'Autre'].includes(p.nom)
+              const sombre = COULEURS_SOMBRES.includes(p.nom)
               return (
                 <div key={p.nom} style={{ flex: `${Math.round(part * 100) + 1} 1 ${i === 0 ? 130 : 80}px`, minHeight: i < 2 ? 92 : 56, background: couleurCategorie(p.nom), color: sombre ? '#fff' : '#1B1A18', borderRadius: 14, padding: 10, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                   <span style={{ fontSize: 12, fontWeight: 600 }}>{p.nom} · {Math.round(part * 100)} %</span>
