@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, lundiDe, semaine, parse, JOURS_COURTS, fmtCourt } from '../lib/dates.js'
 import { Icone, EnTete, Feuille, useToast } from '../ui.jsx'
+import { IDEES_PLATS } from '../lib/idees-plats.js'
 
 const RAYONS = ['Viande', 'Épicerie', 'Légumes', 'Fruits', 'Frais', 'Surgelés', 'Boissons', 'Maison', 'Autre']
 const versTexte = (ings) => (ings || []).map((i) => [i.article, i.quantite, i.rayon].filter(Boolean).join(' ; ')).join('\n')
@@ -23,6 +24,36 @@ export default function Repas() {
   }, [lundi], ['repas'])
 
   const plat = (j, m) => data?.repas.find((r) => r.jour === j && r.moment === m)?.plat
+  const connus = new Set((data?.plats || []).map((p) => p.nom.toLowerCase()))
+  const idees = IDEES_PLATS.filter((p) => !connus.has(p.nom.toLowerCase()))
+
+  // Ajoute les idées à « mes plats », avec leurs ingrédients (pour la liste de courses).
+  async function ajouterIdees() {
+    setOccupe(true)
+    try {
+      ok(await sb.from('plats').upsert(idees, { onConflict: 'nom', ignoreDuplicates: true }))
+      toast(`${idees.length} plats ajoutés à tes plats`)
+      recharger()
+    } catch (e) { toast(message(e)) } finally { setOccupe(false) }
+  }
+
+  // Remplit les repas vides de la semaine affichée avec des plats variés (tes plats + les idées), sans doublon dans la semaine.
+  async function proposerSemaine() {
+    setOccupe(true)
+    try {
+      const vides = jours.flatMap((j) => ['midi', 'soir'].filter((m) => !plat(j, m)).map((m) => ({ jour: j, moment: m })))
+      if (!vides.length) { toast('Tous les repas de la semaine sont déjà choisis.'); return }
+      const dejaPris = new Set((data.repas || []).map((r) => r.plat.toLowerCase()))
+      const reserve = [...data.plats, ...idees].filter((p) => !dejaPris.has(p.nom.toLowerCase()))
+      for (let k = reserve.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [reserve[k], reserve[r]] = [reserve[r], reserve[k]] }
+      const choix = vides.map((v, n) => ({ ...v, plat: reserve[n % reserve.length].nom }))
+      const nouveaux = idees.filter((p) => choix.some((c) => c.plat === p.nom))
+      if (nouveaux.length) ok(await sb.from('plats').upsert(nouveaux, { onConflict: 'nom', ignoreDuplicates: true }))
+      ok(await sb.from('repas').upsert(choix))
+      toast(`${choix.length} repas proposés · touche un repas pour le changer`)
+      recharger()
+    } catch (e) { toast(message(e)) } finally { setOccupe(false) }
+  }
 
   async function genererCourses() {
     setOccupe(true)
@@ -67,16 +98,28 @@ export default function Repas() {
           </div>
         ))}
       </section>
+      <button className="btn secondaire" onClick={proposerSemaine} disabled={!data || occupe}><Icone nom="repas" taille={18} />Proposer les repas vides de la semaine</button>
       <button className="btn" onClick={genererCourses} disabled={!data || occupe || !data.repas.length}><Icone nom="courses" taille={18} />Générer la liste de courses</button>
       <p className="sous" style={{ margin: 0, textAlign: 'center', fontSize: 12, color: 'var(--gris)' }}>Ajoute les ingrédients des repas de la semaine à la liste partagée.</p>
+      {data && idees.length > 0 && (
+        <section className="carte" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Idées de plats simples</h2>
+            <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--gris)' }}>Sans légumes, sauf haricots, petits pois et carottes. Chaque idée arrive avec ses ingrédients pour la liste de courses.</p>
+          </div>
+          <div className="puces">{idees.map((p) => <span key={p.nom} className="puce" style={{ cursor: 'default', display: 'inline-flex', alignItems: 'center' }}>{p.nom}</span>)}</div>
+          <button className="btn secondaire" onClick={ajouterIdees} disabled={occupe}>Ajouter ces {idees.length} plats à mes plats</button>
+        </section>
+      )}
       {edition && data && <FormRepas repas={edition} plats={data.plats} onFermer={() => setEdition(null)} onFini={() => { setEdition(null); recharger() }} />}
     </>
   )
 }
 
-function FormRepas({ repas, plats, onFermer, onFini }) {
+function FormRepas({ repas, plats: mesPlats, onFermer, onFini }) {
   const toast = useToast()
   const [nom, setNom] = useState(repas.plat)
+  const plats = [...mesPlats, ...IDEES_PLATS.filter((i) => !mesPlats.some((p) => p.nom.toLowerCase() === i.nom.toLowerCase()))]
   const connu = plats.find((p) => p.nom.toLowerCase() === nom.trim().toLowerCase())
   const [ings, setIngs] = useState(versTexte(connu?.ingredients))
   const [ingsTouches, setIngsTouches] = useState(false)
@@ -106,8 +149,8 @@ function FormRepas({ repas, plats, onFermer, onFini }) {
           <input className="saisie" list="plats-connus" value={nom} onChange={(e) => majNom(e.target.value)} maxLength={120} placeholder="Ex. Pâtes bolognaise" autoFocus={!repas.plat} />
           <datalist id="plats-connus">{plats.map((p) => <option key={p.nom} value={p.nom} />)}</datalist>
         </label>
-        <div className="puces">
-          {plats.slice(0, 8).map((p) => <button type="button" key={p.nom} className="puce" aria-pressed={p.nom === nom} onClick={() => majNom(p.nom)}>{p.nom}</button>)}
+        <div className="puces" style={{ maxHeight: 168, overflowY: 'auto' }}>
+          {plats.map((p) => <button type="button" key={p.nom} className="puce" aria-pressed={p.nom === nom} onClick={() => majNom(p.nom)}>{p.nom}</button>)}
         </div>
         <label className="champ"><span>Ingrédients pour la liste de courses — un par ligne : article ; quantité ; rayon</span>
           <textarea className="saisie" value={ings} onChange={(e) => { setIngs(e.target.value); setIngsTouches(true) }} placeholder={'Pâtes ; 500 g ; Épicerie\nViande hachée ; 500 g ; Viande'} />
