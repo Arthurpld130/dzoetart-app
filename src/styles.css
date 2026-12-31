@@ -1,9 +1,9 @@
-/* Dzoetart — habillage « verre » vert (31/12/2026) : photo plein écran teintée vert émeraude, panneaux translucides, grandes lettres fines, accent or.
-   Pour changer le fond : remplacer les deux images de public/fonds/ (large pour le Mac, haute pour le téléphone). */
+/* Dzoetart — habillage « verre » vert (31/12/2026) : fond vert émeraude en dégradés légers, panneaux translucides, grandes lettres fines, accent or.
+   Le fond est un dégradé CSS (body::before) : plus aucune image. */
 @font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; src: url('/polices/bricolage-grotesque-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Inter'; font-weight: 100 900; src: url('/polices/inter-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
 :root {
-  --fond-large: url('/fonds/vert-large.webp'); --fond-haut: url('/fonds/vert-haut.webp'); --voile: .1; --voile-plus: .4;
+  --voile: .04; --voile-plus: .16;
   --nuit: 7, 28, 22;
   --carte: rgba(12, 40, 32, .6); --creux: rgba(255, 255, 255, .09); --creux-2: rgba(255, 255, 255, .17); --fond: rgba(255, 255, 255, .1);
   --encre: #F3FFF8; --gris: #CBE3D7; --sur: #0D2A21;
@@ -23,10 +23,15 @@ html { background: #0A221B; }
 html, body { margin: 0; color: var(--encre); font-family: var(--texte); -webkit-text-size-adjust: 100%; }
 body { min-height: 100dvh; }
 body::before, body::after { content: ''; position: fixed; inset: 0; height: 100lvh; z-index: -2; pointer-events: none; }
-body::before { background: #0A221B var(--fond-large) center / cover no-repeat; }
+/* Fond : vert émeraude uni, avec de légers dégradés de couleur (menthe en haut à gauche, sarcelle à droite, une touche dorée en bas) */
+body::before { background:
+  radial-gradient(120% 70% at 0% 0%, rgba(64, 170, 128, .55) 0, rgba(64, 170, 128, 0) 60%),
+  radial-gradient(90% 60% at 100% 18%, rgba(28, 120, 128, .45) 0, rgba(28, 120, 128, 0) 62%),
+  radial-gradient(110% 55% at 70% 100%, rgba(150, 170, 70, .22) 0, rgba(150, 170, 70, 0) 65%),
+  radial-gradient(80% 50% at 10% 85%, rgba(20, 90, 70, .5) 0, rgba(20, 90, 70, 0) 70%),
+  linear-gradient(170deg, #12473A 0%, #0D3529 45%, #0A2720 100%); }
 body::after { z-index: -1; background: linear-gradient(180deg, rgba(var(--nuit), calc(var(--voile) + .3)) 0, rgba(var(--nuit), calc(var(--voile) + var(--voile-plus))) 320px, rgba(var(--nuit), calc(var(--voile) + var(--voile-plus) + .14)) 100%); }
 body[data-page=accueil] { --voile-plus: .06; }
-@media (orientation: portrait) { body::before { background-image: var(--fond-haut); } }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--encre); }
