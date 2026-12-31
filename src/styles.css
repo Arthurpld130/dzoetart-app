@@ -125,7 +125,7 @@ textarea.saisie { padding: 12px 14px; min-height: 96px; resize: vertical; }
 
 /* Accueil */
 .ac { display: flex; flex-direction: column; }
-.ac-tete { position: relative; margin: calc(-1 * (env(safe-area-inset-top) + 20px)) -18px 0; height: calc(env(safe-area-inset-top) + 640px); }
+.ac-tete { position: relative; margin: calc(-1 * (env(safe-area-inset-top) + 20px)) -18px 0; height: calc(env(safe-area-inset-top) + 470px); }
 .ac-tete img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; -webkit-mask-image: linear-gradient(#000 48%, transparent 98%); mask-image: linear-gradient(#000 48%, transparent 98%); }
 .ac-tete .icone-btn { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 14px); right: 16px; width: 44px; height: 44px; background: rgba(14, 44, 35, .6); border: 1px solid var(--trait); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); }
 .ac-salut { position: absolute; left: 0; right: 0; bottom: 0; padding: 90px 22px 20px; background: linear-gradient(transparent, rgba(var(--nuit), .74) 62%, rgba(var(--nuit), 0)); }
