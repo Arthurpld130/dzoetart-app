@@ -1,8 +1,9 @@
-import { sb, ok, useDonnees } from '../lib/api.js'
-import { aujourdhui, fmtJourMaj, tombeLe, isoDow, couvre, heureEvt } from '../lib/dates.js'
-import { Icone } from '../ui.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { sb, ok, useDonnees, message } from '../lib/api.js'
+import { aujourdhui, plusJours, lundiDe, semaine, parse, JOURS_COURTS, fmtJourMaj, tombeLe, isoDow, couvre, heureEvt } from '../lib/dates.js'
+import { Icone, Case, Pastille, useToast } from '../ui.jsx'
 import { CarteSolde } from './Budget.jsx'
-import { blocsArt, blocsZoe, hhmm } from './AgendaSemaine.jsx'
+import { blocsArt, blocsZoe, hhmm, texteArt, texteZoe, insecable } from './AgendaSemaine.jsx'
 
 export function tachesDuJour(taches, faites, jour) {
   return taches.filter((t) => t.recurrence === 'aucune'
@@ -10,38 +11,63 @@ export function tachesDuJour(taches, faites, jour) {
     : tombeLe(t.recurrence, t.jours, t.jour_mois, t.jour, jour) && !faites.some((f) => f.tache_id === t.id && f.jour === jour))
 }
 
-const COULEUR = { arthur: 'var(--arthur)', zoe: 'var(--zoe)', deux: 'var(--vert)', repas: '#C2410C' }
+const COULEUR = { arthur: 'var(--arthur)', zoe: 'var(--zoe)', deux: 'var(--deux)', repas: 'var(--or)' }
 const QUI = { arthur: 'Art', zoe: 'Zoé', deux: 'Vous deux' }
 const heure = (min) => hhmm(min).replace(':', 'h').replace(/h00$/, 'h')
 const ST = { repos: 'Repos', vacances: 'Vacances' }
 
-// Accueil, piste C : photo en couverture, solde posé dessus, puis la journée en un seul fil chronologique.
+// Accueil : photo et salutation, puis solde, tâches du jour, fil de la journée, semaine et raccourcis.
+// Sur Mac, les mêmes blocs se rangent en colonnes (voir .ac-grille dans styles.css).
 export default function Accueil({ membre }) {
   const jour = aujourdhui()
-  const { data } = useDonnees(async () => {
+  const lundi = lundiDe(jour), dimanche = plusJours(lundi, 6)
+  const toast = useToast()
+  const [mnt, setMnt] = useState(() => new Date())
+  useEffect(() => { const t = setInterval(() => setMnt(new Date()), 30000); return () => clearInterval(t) }, [])
+  const { data, recharger } = useDonnees(async () => {
     const [taches, faites, repas, budget, ptype, pjour, evts, courses] = await Promise.all([
-      sb.from('taches').select('*').then(ok),
+      sb.from('taches').select('*').order('created_at').then(ok),
       sb.from('taches_faites').select('*').eq('jour', jour).then(ok),
       sb.from('repas').select('*').eq('jour', jour).then(ok),
       sb.rpc('budget_resume').then(ok).catch(() => null),
-      sb.from('planning_type').select('*').eq('dow', isoDow(jour)).then(ok),
-      sb.from('planning_jour').select('*').eq('jour', jour).then(ok),
-      sb.from('evenements').select('*').lte('jour', jour).or(`jour.gte.${jour},jour_fin.gte.${jour}`).then(ok),
+      sb.from('planning_type').select('*').then(ok),
+      sb.from('planning_jour').select('*').gte('jour', lundi).lte('jour', dimanche).then(ok),
+      sb.from('evenements').select('*').lte('jour', dimanche).or(`jour.gte.${lundi},jour_fin.gte.${lundi}`).order('heure', { nullsFirst: true }).then(ok),
       sb.from('courses').select('id').eq('fait', false).then(ok),
     ])
-    return { taches: tachesDuJour(taches, faites, jour), repas, budget, ptype, pjour, evts: evts.filter((e) => couvre(e, jour)), courses: courses.length }
+    return { taches, faites, repas, budget, ptype, pjour, evts, courses: courses.length }
   }, [jour], ['taches', 'taches_faites', 'repas', 'budget_operations', 'planning_type', 'planning_jour', 'evenements', 'courses'])
 
-  // Construit le fil : éléments avec heure (triés), éléments de la journée sans heure en tête.
+  // Téléphone : la semaine s'ouvre sur aujourd'hui.
+  const sem = useRef(null)
+  useEffect(() => { const b = sem.current, a = b?.querySelector('.auj'); if (data && a) b.scrollLeft = a.offsetLeft - b.offsetLeft - 16 }, [Boolean(data)]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const planning = (qui, j) => data.pjour.find((p) => p.qui === qui && p.jour === j) || data.ptype.find((p) => p.qui === qui && p.dow === isoDow(j)) || null
+
+  // Tâches du jour : à faire d'abord, puis celles déjà cochées.
+  const faite = (t) => (t.recurrence === 'aucune' ? t.fait : data.faites.some((f) => f.tache_id === t.id))
+  const taches = data ? data.taches.filter((t) => t.recurrence === 'aucune'
+    ? t.jour && t.jour <= jour && (!t.fait || t.jour === jour)
+    : tombeLe(t.recurrence, t.jours, t.jour_mois, t.jour, jour)) : []
+  const nbFaites = data ? taches.filter(faite).length : 0
+  async function basculer(t) {
+    try {
+      if (t.recurrence === 'aucune') ok(await sb.from('taches').update({ fait: !t.fait }).eq('id', t.id))
+      else if (faite(t)) ok(await sb.from('taches_faites').delete().eq('tache_id', t.id).eq('jour', jour))
+      else ok(await sb.from('taches_faites').insert({ tache_id: t.id, jour }))
+      recharger()
+    } catch (e) { toast(message(e)) }
+  }
+
+  // Fil du jour : éléments avec heure (triés), éléments de la journée sans heure en tête.
   const journee = [], fil = []
   if (data) {
-    const planning = (qui) => data.pjour.find((p) => p.qui === qui) || data.ptype.find((p) => p.qui === qui) || null
     for (const [qui, blocs] of [['arthur', blocsArt], ['zoe', blocsZoe]]) {
-      const p = planning(qui)
+      const p = planning(qui, jour)
       if (p && ST[p.statut]) { journee.push({ k: 'st' + qui, titre: ST[p.statut], sous: QUI[qui], couleur: COULEUR[qui] }); continue }
-      for (const b of blocs(p)) fil.push({ k: qui + b.debut, min: b.debut, titre: b.titre, sous: `${QUI[qui]} · jusqu'à ${heure(b.fin)}`, couleur: COULEUR[qui] })
+      for (const b of blocs(p)) fil.push({ k: qui + b.debut, min: b.debut, fin: b.fin, titre: b.titre, sous: `${QUI[qui]} · jusqu'à ${heure(b.fin)}`, couleur: COULEUR[qui] })
     }
-    for (const e of data.evts) {
+    for (const e of data.evts.filter((x) => couvre(x, jour))) {
       const h = heureEvt(e, jour)
       const debut = e.jour === jour && e.heure ? e.heure : null
       const sous = [QUI[e.pour], e.heure_fin && e.jour === (e.jour_fin || e.jour) ? `jusqu'à ${e.heure_fin.slice(0, 5).replace(':', 'h').replace(/h00$/, 'h')}` : (!debut && h) || ''].filter(Boolean).join(' · ')
@@ -54,58 +80,83 @@ export default function Accueil({ membre }) {
     }
     fil.sort((a, b) => a.min - b.min)
   }
+  const nowMin = mnt.getHours() * 60 + mnt.getMinutes()
+  const suite = fil.findIndex((it) => it.min > nowMin)
+  const position = suite < 0 ? fil.length : suite
 
-  const ligne = (it, i) => {
+  const ligne = (it) => {
     const contenu = (
       <>
-        <span style={{ width: 52, flex: 'none', fontSize: 13, fontWeight: 700, color: it.couleur }}>{it.min != null ? heure(it.min) : 'Journée'}</span>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 15, fontWeight: 600, color: 'var(--encre)' }}>{it.titre}</span>
-          {it.sous && <span style={{ display: 'block', marginTop: 1, fontSize: 12, color: 'var(--gris)' }}>{it.sous}</span>}
-        </span>
+        <span className="fil-h" style={{ color: it.couleur }}>{it.min != null ? heure(it.min) : 'Journée'}</span>
+        <span className="fil-t"><span>{it.titre}</span>{it.sous && <small>{it.sous}</small>}</span>
       </>
     )
-    const style = { display: 'flex', gap: 12, padding: '10px 0', borderTop: i ? '1px solid #EEEAE3' : 0, textDecoration: 'none' }
-    return it.lien ? <a key={it.k} href={it.lien} style={style}>{contenu}</a> : <div key={it.k} style={style}>{contenu}</div>
+    const passe = it.min != null && (it.fin || it.min) < nowMin ? ' passe' : ''
+    return it.lien ? <a key={it.k} href={it.lien} className={'fil-l' + passe}>{contenu}</a> : <div key={it.k} className={'fil-l' + passe}>{contenu}</div>
   }
-  const items = [...journee, ...fil]
-  const raccourci = (href, texte, fond, encre) => (
-    <a key={href} href={href} style={{ flex: 1, textAlign: 'center', padding: '12px 0', borderRadius: 16, background: fond, color: encre, fontSize: 13, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{texte}</a>
-  )
+  const maintenant = <div key="mnt" className="mnt"><span>Maintenant</span><i /><span>{hhmm(nowMin).replace(':', 'h')}</span></div>
+  const h = mnt.getHours()
 
   return (
-    <>
-      <div className="couverture">
+    <div className="ac">
+      <header className="ac-tete">
         <img src="/photo.jpg" alt="Arthur et Zoé" />
-        <button className="icone-btn" aria-label="Me déconnecter" onClick={() => { if (confirm('Te déconnecter de cet appareil ?')) sb.auth.signOut() }}><Icone nom="sortie" /></button>
-        <div className="couverture-texte">
+        <div className="ac-salut">
           <p>{fmtJourMaj(jour)}</p>
-          <h1>Salut {membre.prenom} !</h1>
+          <h1>{h >= 18 || h < 4 ? 'Bonsoir' : 'Bonjour'}, {membre.prenom}</h1>
         </div>
-      </div>
+        <button className="icone-btn" aria-label="Me déconnecter" onClick={() => { if (confirm('Te déconnecter de cet appareil ?')) sb.auth.signOut() }}><Icone nom="sortie" taille={20} /></button>
+      </header>
 
-      <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="ac-grille">
         {data?.budget
-          ? <a href="#/budget" aria-label="Ouvrir le budget" style={{ textDecoration: 'none', display: 'block' }}><CarteSolde r={data.budget} /></a>
-          : <div style={{ height: 150, borderRadius: 28, background: '#1F6F5C' }} />}
+          ? <a href="#/budget" aria-label="Ouvrir le budget" className="ac-solde"><CarteSolde r={data.budget} /></a>
+          : <div className="carte ac-solde" style={{ minHeight: 168 }} />}
 
-        <section className="carte" style={{ padding: '14px 16px 6px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-            <h2 className="label" style={{ margin: 0 }}>Fil de la journée</h2>
-            <a href="#/agenda" style={{ fontSize: 13, fontWeight: 600, color: 'var(--vert)', textDecoration: 'none' }}>Agenda ›</a>
-          </div>
+        <section className="carte pad ac-taches">
+          <div className="ac-h"><h2>Tâches du jour</h2><a href="#/taches">{data ? (taches.length ? `${nbFaites} sur ${taches.length}` : 'Ajouter') : '…'}</a></div>
           {!data ? <p className="vide">Chargement…</p>
-            : items.length === 0 ? <p className="vide" style={{ padding: '10px 0' }}>Rien de prévu aujourd'hui.</p>
-            : items.map(ligne)}
+            : taches.length === 0 ? <p className="vide">Rien à faire aujourd'hui.</p>
+            : [...taches].sort((a, b) => faite(a) - faite(b)).map((t) => (
+              <div className="ligne" key={t.id}>
+                <Case cochee={faite(t)} onClick={() => basculer(t)} label={`Cocher ${t.titre}`} />
+                <span className={faite(t) ? 'corps barre' : 'corps'}>{t.titre}{t.jour && t.jour < jour && <span className="sous">En retard</span>}</span>
+                <Pastille pour={t.pour} />
+              </div>
+            ))}
         </section>
 
-        <div style={{ display: 'flex', gap: 6 }}>
-          {raccourci('#/courses', `Courses · ${data ? data.courses : '…'}`, '#FBEFD0', '#A16207')}
-          {raccourci('#/taches', `Tâches · ${data ? data.taches.length : '…'}`, '#DDEFE6', '#1F6F5C')}
-          {raccourci('#/rappels', 'Rappels', '#E7E1F5', '#5B4B8A')}
-          {membre.admin && raccourci('#/admin', 'Admin', '#E9E5DD', '#3F3B35')}
-        </div>
+        <section className="carte pad ac-fil">
+          <div className="ac-h"><h2>Fil de la journée</h2><a href="#/agenda">Agenda</a></div>
+          {!data ? <p className="vide">Chargement…</p>
+            : <>{journee.map(ligne)}{fil.slice(0, position).map(ligne)}{maintenant}{fil.slice(position).map(ligne)}
+              {journee.length + fil.length === 0 && <p className="vide">Rien de prévu aujourd'hui.</p>}</>}
+        </section>
+
+        <section className="carte pad ac-semaine">
+          <div className="ac-h"><h2>Cette semaine</h2><a href="#/agenda">Ouvrir l'agenda</a></div>
+          <div className="sem" ref={sem}>
+            {semaine(lundi).map((j, i) => {
+              const a = data && texteArt(planning('arthur', j), true), z = data && texteZoe(planning('zoe', j))
+              return (
+                <a key={j} href="#/agenda" className={j === jour ? 'sem-j auj' : 'sem-j'}>
+                  <span className="sem-d"><b>{JOURS_COURTS[i]}</b> {parse(j).getDate()}</span>
+                  {data && data.evts.filter((e) => couvre(e, j)).map((e) => <span key={e.id} className={`puce-evt e-${e.pour}`}>{heureEvt(e, j) && <small>{heureEvt(e, j)}</small>}{e.titre}</span>)}
+                  {a && <span className="puce-p p1"><small>Art</small>{a.split(' · ').map((x, k) => <span key={k}>{insecable(x)}</span>)}</span>}
+                  {z && <span className="puce-p p2"><small>Zoé</small><span>{insecable(z)}</span></span>}
+                </a>
+              )
+            })}
+          </div>
+        </section>
+
+        <nav className="ac-rac" aria-label="Raccourcis">
+          <a href="#/courses"><Icone nom="courses" taille={20} epaisseur={1.7} />Courses<b>{data ? data.courses : '…'}</b></a>
+          <a href="#/taches"><Icone nom="taches" taille={20} epaisseur={1.7} />Tâches<b>{data ? taches.length - nbFaites : '…'}</b></a>
+          <a href="#/rappels"><Icone nom="rappels" taille={20} epaisseur={1.7} />Rappels</a>
+          {membre.admin && <a href="#/admin"><Icone nom="cadenas" taille={20} epaisseur={1.7} />Admin</a>}
+        </nav>
       </div>
-    </>
+    </div>
   )
 }

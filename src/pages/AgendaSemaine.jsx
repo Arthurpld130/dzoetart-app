@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, ok, useDonnees } from '../lib/api.js'
-import { plusJours, lundiDe, semaine, parse, isoDow, JOURS_COURTS, fmtMois, fmtHeure, couvre, heureEvt } from '../lib/dates.js'
+import { plusJours, lundiDe, semaine, parse, isoDow, JOURS_COURTS, fmtCourt, couvre, heureEvt } from '../lib/dates.js'
 import { Icone } from '../ui.jsx'
 
 // Créneaux par défaut de l'entraînement quand aucune heure n'est saisie.
@@ -25,6 +25,8 @@ export function plages(texte, defaut) {
 
 // ---- Planning : textes et blocs à partir d'une ligne (semaine type ou jour précis) ----
 const ST = { repos: 'Repos', vacances: 'Vacances' }
+// Heures insécables : « (9h30-12h) » ne se coupe jamais en deux.
+export const insecable = (t) => (t || '').replace(/\d[\dh]*-\d[\dh]*/g, (m) => m.replace('-', '\u2011'))
 export const fmtH = (t) => (t ? t.slice(0, 5).replace(/^0/, '').replace(':', 'h').replace(/h00$/, 'h') : '')
 export const plageTxt = (d, f) => (d && f ? `${fmtH(d)}-${fmtH(f)}` : d ? `dès ${fmtH(d)}` : f ? `jusqu'à ${fmtH(f)}` : '')
 const creneau = (act, d, f) => { const a = act?.trim(); const h = plageTxt(d, f); return a && h ? `${a} (${h})` : a || h }
@@ -77,9 +79,9 @@ export default function AgendaSemaine({ auj, depart, onChoisir }) {
   }, [lundi], ['evenements', 'planning_type', 'planning_jour'])
 
   const planning = (qui, j) => data.pjour.find((x) => x.qui === qui && x.jour === j) || data.ptype.find((x) => x.qui === qui && x.dow === isoDow(j)) || null
-  const couleur = { arthur: 'var(--arthur)', zoe: 'var(--zoe)', deux: 'var(--vert)' }
   const d1 = parse(lundi), d7 = parse(fin)
-  const titreSemaine = d1.getMonth() === d7.getMonth() ? `${d1.getDate()} – ${d7.getDate()} ${fmtMois(fin).split(' ')[0].toLowerCase()}` : `${d1.getDate()} ${fmtMois(lundi).split(' ')[0].toLowerCase().slice(0, 4)}. – ${d7.getDate()} ${fmtMois(fin).split(' ')[0].toLowerCase().slice(0, 4)}.`
+  const court = (j) => fmtCourt(j).replace(/^\S+ /, '')
+  const titreSemaine = d1.getMonth() === d7.getMonth() ? `${d1.getDate()} – ${court(fin)}` : `${court(lundi)} – ${court(fin)}`
 
   return (
     <>
@@ -88,32 +90,20 @@ export default function AgendaSemaine({ auj, depart, onChoisir }) {
         <button type="button" onClick={() => setLundi(lundiDe(auj))} style={{ background: 'none', border: 0, fontSize: 16, fontWeight: 700, color: 'var(--encre)' }}>{titreSemaine}</button>
         <button className="icone-btn" aria-label="Semaine suivante" onClick={() => setLundi(plusJours(lundi, 7))}><Icone nom="droite" /></button>
       </div>
-      <section className="carte" style={{ padding: '2px 12px' }}>
+      <section className="carte sj">
         {!data && <p className="vide">Chargement…</p>}
         {data && jours.map((j, i) => {
-          const pa = planning('arthur', j), pz = planning('zoe', j)
-          const art = texteArt(pa, true)
-          const zoe = texteZoe(pz)
+          const art = texteArt(planning('arthur', j), true), zoe = texteZoe(planning('zoe', j))
           const evts = data.evts.filter((e) => couvre(e, j))
-          const estAuj = j === auj
           return (
-            <button key={j} type="button" onClick={() => onChoisir(j)} aria-label={`Voir le ${parse(j).getDate()}`}
-              style={{ width: '100%', display: 'grid', gridTemplateColumns: '44px 1fr', gap: 10, padding: '10px 0', background: 'none', border: 0, borderBottom: i < 6 ? '1px solid var(--gris-clair)' : 0, textAlign: 'left', color: 'var(--encre)' }}>
-              <span style={{ textAlign: 'center', borderRadius: 12, padding: '4px 0', alignSelf: 'start', background: estAuj ? 'var(--vert)' : 'var(--fond)', color: estAuj ? '#fff' : 'var(--encre)' }}>
-                <span style={{ display: 'block', fontSize: 10 }}>{JOURS_COURTS[i]}</span><strong style={{ fontSize: 17 }}>{parse(j).getDate()}</strong>
-              </span>
-              <span style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-                <span style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                  <span style={{ background: 'var(--arthur-bg)', color: '#14306F', borderRadius: 8, padding: '5px 8px', fontSize: 12, minWidth: 0 }}><b>Art</b> {art || '—'}</span>
-                  <span style={{ background: 'var(--zoe-bg)', color: '#6E2307', borderRadius: 8, padding: '5px 8px', fontSize: 12, minWidth: 0 }}><b>Zoé</b> {zoe || 'Repos'}</span>
+            <button key={j} type="button" onClick={() => onChoisir(j)} aria-label={`Voir le ${parse(j).getDate()}`} className={j === auj ? 'sj-j auj' : 'sj-j'}>
+              <span className="sj-d"><span>{JOURS_COURTS[i]}</span><strong>{parse(j).getDate()}</strong></span>
+              <span className="sj-c">
+                {evts.length > 0 && <span className="sj-e">{evts.map((e) => <span key={e.id} className={`puce-evt e-${e.pour}`}>{heureEvt(e, j) && <small>{heureEvt(e, j)}</small>}{e.titre}</span>)}</span>}
+                <span className="sj-p">
+                  <span className="puce-p p1"><small>Art</small>{(art || '—').split(' · ').map((x, k) => <span key={k}>{insecable(x)}</span>)}</span>
+                  <span className="puce-p p2"><small>Zoé</small><span>{insecable(zoe || 'Repos')}</span></span>
                 </span>
-                {evts.length > 0 && (
-                  <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {evts.map((e) => (
-                      <span key={e.id} style={{ fontSize: 12, padding: '3px 8px', borderRadius: 8, background: couleur[e.pour], color: '#fff', fontWeight: 600 }}>{heureEvt(e, j) ? heureEvt(e, j) + ' ' : ''}{e.titre}</span>
-                    ))}
-                  </span>
-                )}
               </span>
             </button>
           )

@@ -5,7 +5,7 @@ import { Icone, EnTete, Feuille, Segments, Interrupteur, useToast, nomPour } fro
 import AgendaMois from './AgendaMois.jsx'
 import AgendaSemaine, { plages, enMin, hhmm, texteArt, texteZoe, blocsArt, blocsZoe } from './AgendaSemaine.jsx'
 
-const COULEURS = { tache: '#1F6F5C', repas: '#A16207', evenement: '#1D4ED8', rappel: '#5B4B8A' }
+const COULEURS = { tache: 'var(--deux)', repas: 'var(--or)', evenement: 'var(--arthur)', rappel: '#C9B4FF' }
 
 export default function Agenda({ membre }) {
   const auj = aujourdhui()
@@ -138,11 +138,11 @@ export default function Agenda({ membre }) {
         <section className="sombre">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Rappel quotidien</h2>
-            <span style={{ fontFamily: 'var(--titre)', fontWeight: 800, fontSize: 22 }}>{journee.actif ? fmtHeure(journee.heure) : 'Coupé'}</span>
+            <span style={{ fontFamily: 'var(--titre)', fontWeight: 400, fontSize: 22 }}>{journee.actif ? fmtHeure(journee.heure) : 'Coupé'}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <p style={{ margin: 0, fontSize: 12, color: '#CFC9BE' }}>Le programme de la journée, envoyé à {nomPour(journee.pour, 'vous deux')}.</p>
-            <a href="#/rappels" style={{ fontSize: 13, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap' }}>Gérer les rappels</a>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>Le programme de la journée, envoyé à {nomPour(journee.pour, 'vous deux')}.</p>
+            <a href="#/rappels" style={{ fontSize: 13, fontWeight: 600, color: 'var(--encre)', whiteSpace: 'nowrap' }}>Gérer les rappels</a>
           </div>
         </section>
       )}
@@ -195,8 +195,8 @@ function FormEvenement({ evt, onFermer, onFini }) {
           <label className="champ" style={{ minWidth: 0, opacity: heure ? 1 : 0.5 }}><span>Fin{plusieurs ? ' (dernier jour)' : ''}</span><input className="saisie" type="time" step="300" value={heureFin} disabled={!heure} onChange={(e) => setHeureFin(e.target.value)} /></label>
         </div>
         <p style={{ margin: '-6px 0 0', fontSize: 12, color: 'var(--gris)' }}>Heures facultatives. Sans heure, l'événement s'affiche en haut de la journée.</p>
-        {!heureValide && <p style={{ margin: 0, fontSize: 13, color: '#B42318' }}>L'heure de fin doit être après l'heure de début.</p>}
-        {!finValide && <p style={{ margin: 0, fontSize: 13, color: '#B42318' }}>Le jour de fin doit être après le jour de début.</p>}
+        {!heureValide && <p style={{ margin: 0, fontSize: 13, color: 'var(--rouge)' }}>L'heure de fin doit être après l'heure de début.</p>}
+        {!finValide && <p style={{ margin: 0, fontSize: 13, color: 'var(--rouge)' }}>Le jour de fin doit être après le jour de début.</p>}
         <div className="champ"><span>Pour qui</span><Segments label="Pour qui" options={[['arthur', 'Arthur'], ['zoe', 'Zoé'], ['deux', 'Les deux']]} valeur={pour} onChange={setPour} /></div>
         <p className="sous" style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>Il apparaîtra aussi dans le rappel du jour.</p>
         <button className="btn" disabled={!titre.trim() || !jour || !finValide || !heureValide}>Enregistrer</button>
@@ -273,7 +273,7 @@ function FormPlanning({ qui, jour, p, onFermer, onFini }) {
             <label className="champ"><span>En plus (facultatif)</span><input className="saisie" value={autre} onChange={(e) => setAutre(e.target.value)} maxLength={160} placeholder="Ex. Visite 17h-17h30" /></label>
           </>
         ))}
-        {erreur && <p style={{ margin: 0, fontSize: 13, color: '#B42318' }}>L'heure de fin doit être après l'heure de début.</p>}
+        {erreur && <p style={{ margin: 0, fontSize: 13, color: 'var(--rouge)' }}>L'heure de fin doit être après l'heure de début.</p>}
         {periode && (
           <label className="champ"><span>{statut === 'vacances' ? 'Vacances jusqu\'au (inclus)' : 'Jusqu\'au (inclus)'}</span><input className="saisie" type="date" value={jusqua} min={jour} onChange={(e) => setJusqua(e.target.value || jour)} /></label>
         )}
@@ -299,14 +299,14 @@ function LigneDuTemps({ j, auj, data, planning, onEvt }) {
     const f = e.heure_fin ? enMin(...e.heure_fin.split(':')) : d + 60
     blocs[e.pour].push({ debut: d, fin: f, titre: e.titre, genre: 'evenement', evt: e })
   }
-  const couleur = { arthur: 'var(--arthur)', zoe: 'var(--zoe)', deux: 'var(--vert)' }
-  const fond = { arthur: 'var(--arthur-bg)', zoe: 'var(--zoe-bg)', deux: '#DDEFE6' }
+  const couleur = { arthur: 'var(--arthur)', zoe: 'var(--zoe)', deux: 'var(--deux)' }
+  const fond = { arthur: 'var(--arthur-bg)', zoe: 'var(--zoe-bg)', deux: 'var(--deux-bg)' }
   const top = (m) => ((Math.max(m, H0 * 60) - H0 * 60) / 60) * PX
   const haut = (x) => Math.max(((Math.min(x.fin, H1 * 60) - Math.max(x.debut, H0 * 60)) / 60) * PX - 3, 18)
   const bloc = (qui) => (x, i) => {
     const plein = x.genre === 'evenement'
     const style = { position: 'absolute', left: 0, right: 0, top: top(x.debut) + 1, height: haut(x), borderRadius: 8, padding: '3px 7px', boxSizing: 'border-box', overflow: 'hidden', textAlign: 'left', border: 0, zIndex: plein ? 2 : 1, pointerEvents: 'auto',
-      ...(plein ? { background: couleur[qui], color: '#fff' } : { background: fond[qui], color: couleur[qui], borderLeft: `3px solid ${couleur[qui]}` }) }
+      ...(plein ? { background: couleur[qui], color: 'var(--sur)' } : { background: fond[qui], color: couleur[qui], borderLeft: `3px solid ${couleur[qui]}` }) }
     const contenu = <><span style={{ display: 'block', fontSize: 12, fontWeight: 700, lineHeight: '15px' }}>{x.titre}</span><span style={{ display: 'block', fontSize: 11, opacity: 0.85 }}>{hhmm(x.debut).replace(':', 'h')}{!plein || x.evt?.heure_fin ? ` – ${hhmm(x.fin).replace(':', 'h')}` : ''}{qui === 'deux' ? ' · vous deux' : ''}</span></>
     return x.evt
       ? <button key={qui + i} type="button" onClick={() => onEvt(x.evt)} style={style}>{contenu}</button>
@@ -325,7 +325,7 @@ function LigneDuTemps({ j, auj, data, planning, onEvt }) {
         <div style={{ display: 'grid', gridTemplateColumns: '30px 1fr 1fr', gap: '4px 6px', marginBottom: 6 }}>
           {journee.map((e) => (
             <button key={e.id} type="button" onClick={() => onEvt(e)}
-              style={{ gridColumn: e.pour === 'deux' ? '2 / 4' : e.pour === 'arthur' ? '2' : '3', fontSize: 12, fontWeight: 600, padding: '3px 8px', borderRadius: 8, border: 0, background: couleur[e.pour], color: '#fff', textAlign: 'left', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{heureEvt(e, j) ? heureEvt(e, j) + ' · ' : ''}{e.titre}{e.jour_fin && e.jour_fin > e.jour ? ` · jusqu'au ${fmtCourt(e.jour_fin).replace(/^\S+ /, '')}` : ''}</button>
+              style={{ gridColumn: e.pour === 'deux' ? '2 / 4' : e.pour === 'arthur' ? '2' : '3', fontSize: 12, fontWeight: 600, padding: '3px 8px', borderRadius: 8, border: 0, background: couleur[e.pour], color: 'var(--sur)', textAlign: 'left', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{heureEvt(e, j) ? heureEvt(e, j) + ' · ' : ''}{e.titre}{e.jour_fin && e.jour_fin > e.jour ? ` · jusqu'au ${fmtCourt(e.jour_fin).replace(/^\S+ /, '')}` : ''}</button>
           ))}
         </div>
       )}
@@ -347,8 +347,8 @@ function LigneDuTemps({ j, auj, data, planning, onEvt }) {
           </div>
           <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{blocs.deux.map(bloc('deux'))}</div>
           {j === auj && nowMin >= H0 * 60 && nowMin <= H1 * 60 && (
-            <span aria-hidden="true" style={{ position: 'absolute', left: -4, right: 0, top: top(nowMin), height: 2, background: '#D93025', zIndex: 3, pointerEvents: 'none' }}>
-              <span style={{ position: 'absolute', left: 0, top: -4, width: 10, height: 10, borderRadius: 5, background: '#D93025' }} />
+            <span aria-hidden="true" style={{ position: 'absolute', left: -4, right: 0, top: top(nowMin), height: 2, background: 'var(--or)', zIndex: 3, pointerEvents: 'none' }}>
+              <span style={{ position: 'absolute', left: 0, top: -4, width: 10, height: 10, borderRadius: 5, background: 'var(--or)' }} />
             </span>
           )}
           {vide && <p style={{ position: 'absolute', top: PX, left: 0, right: 0, textAlign: 'center', color: 'var(--gris)', fontSize: 14 }}>Rien de prévu ce jour-là.</p>}

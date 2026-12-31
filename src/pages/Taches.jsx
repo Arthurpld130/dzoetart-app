@@ -50,7 +50,7 @@ export default function Taches() {
       <Case cochee={fait(t, j)} onClick={() => basculer(t, j)} label={`Cocher ${t.titre}`} />
       <button type="button" onClick={() => setEdition(t)} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 0, padding: '6px 0', display: 'flex', flexDirection: 'column', gap: 1 }}>
         <span className={fait(t, j) ? 'barre' : ''} style={{ fontSize: 15 }}>{t.titre}</span>
-        {t.description && <span style={{ fontSize: 13, color: '#3F3B35', whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{t.description}</span>}
+        {t.description && <span style={{ fontSize: 13, color: 'var(--gris)', whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{t.description}</span>}
         <span className="sous">{sous}</span>
       </button>
       <Pastille pour={t.pour} />

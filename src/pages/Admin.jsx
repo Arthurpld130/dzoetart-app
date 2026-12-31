@@ -61,7 +61,7 @@ export default function Admin({ membre }) {
   return (
     <>
       <EnTete surtitre="Réservé à Arthur" titre="Admin budget">
-        <a href="#/budget" className="btn-rond" aria-label="Voir le suivi" style={{ background: '#1B1A18' }}><Icone nom="budget" /></a>
+        <a href="#/budget" className="btn-rond" aria-label="Voir le suivi" style={{ background: 'var(--creux)', color: 'var(--encre)', border: '1px solid var(--trait)' }}><Icone nom="budget" /></a>
       </EnTete>
       <button className="btn" onClick={() => setSaisie({})}><Icone nom="plus" taille={18} />Saisir une opération</button>
       <Segments label="Rubrique" options={[['operations', 'Opérations'], ['charges', 'Fixes'], ['dettes', 'Dettes'], ['budgets', 'Budgets'], ['depart', 'Départ']]} valeur={onglet} onChange={setOnglet} />
@@ -96,7 +96,7 @@ export default function Admin({ membre }) {
             {data.ops.length === 0 && <p className="vide">Aucune opération ce mois-ci.</p>}
             {data.ops.map((o) => (
               <button type="button" className="ligne" key={o.id} onClick={() => setSaisie(o)} style={{ width: '100%', background: 'none', borderLeft: 0, borderRight: 0, borderTop: 0, textAlign: 'left', padding: 0 }}>
-                <span style={{ width: 10, height: 10, borderRadius: 3, background: o.type === 'depense' ? couleurCategorie(o.categorie) : '#CFC9BE', flex: 'none' }} />
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: o.type === 'depense' ? couleurCategorie(o.categorie) : 'var(--gris)', flex: 'none' }} />
                 <div className="corps">
                   <span style={{ fontSize: 15 }}>{o.libelle || o.categorie}</span>
                   <span className="sous">{fmtCourt(o.jour)} · {o.categorie}{o.statut === 'a_venir' ? ' · à venir' : ''}{o.type === 'dette' ? ' · nouvelle dette' : ''}{o.type === 'remboursement' ? ' · remboursement' : ''}</span>

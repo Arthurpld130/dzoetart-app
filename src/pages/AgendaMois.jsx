@@ -36,10 +36,10 @@ export default function AgendaMois({ auj, depart, onChoisir }) {
   }
 
   const style = (qui, genre, fait) => {
-    const couleur = qui === 'arthur' ? 'var(--arthur)' : qui === 'zoe' ? 'var(--zoe)' : 'var(--vert)'
-    const fond = qui === 'arthur' ? 'var(--arthur-bg)' : qui === 'zoe' ? 'var(--zoe-bg)' : '#DDEFE6'
+    const couleur = qui === 'arthur' ? 'var(--arthur)' : qui === 'zoe' ? 'var(--zoe)' : 'var(--deux)'
+    const fond = qui === 'arthur' ? 'var(--arthur-bg)' : qui === 'zoe' ? 'var(--zoe-bg)' : 'var(--deux-bg)'
     return genre === 'evenement'
-      ? { background: couleur, color: '#fff' }
+      ? { background: couleur, color: 'var(--sur)' }
       : { background: fond, color: couleur, textDecoration: fait ? 'line-through' : undefined, opacity: fait ? 0.6 : 1 }
   }
   const puce = (qui) => (x) => (
@@ -57,7 +57,7 @@ export default function AgendaMois({ auj, depart, onChoisir }) {
       <div style={{ display: 'flex', justifyContent: 'center', gap: 14, fontSize: 12, fontWeight: 600 }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--arthur)' }}><span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--arthur)' }} />Art</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--zoe)' }}><span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--zoe)' }} />Zoé</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--vert)' }}><span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--vert)' }} />Les deux</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--deux)' }}><span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--deux)' }} />Les deux</span>
       </div>
       <div role="grid" aria-label={`Agenda de ${fmtMois(premier)}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 3 }}>
         {LETTRES.map((l, i) => <div key={i} role="columnheader" style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--gris)', padding: '2px 0' }}>{l}</div>)}
@@ -69,8 +69,8 @@ export default function AgendaMois({ auj, depart, onChoisir }) {
           return (
             <button key={j} type="button" role="gridcell" onClick={() => onChoisir(j)}
               aria-label={`${parse(j).getDate()} : ${n ? n + ' événement' + (n > 1 ? 's' : '') : 'rien'}`}
-              style={{ minHeight: 92, padding: 3, background: '#fff', border: 0, borderRadius: 8, boxShadow: estAuj ? 'inset 0 0 0 2px var(--vert)' : 'none', display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left', minWidth: 0, opacity: horsMois ? 0.4 : 1, overflow: 'hidden' }}>
-              <span style={{ alignSelf: 'center', fontSize: 12, fontWeight: 700, color: estAuj ? 'var(--vert)' : 'var(--encre)' }}>{parse(j).getDate()}</span>
+              style={{ minHeight: 92, padding: 3, background: 'var(--carte)', border: 0, borderRadius: 8, boxShadow: estAuj ? 'inset 0 0 0 1.5px var(--or)' : 'none', display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left', minWidth: 0, opacity: horsMois ? 0.4 : 1, overflow: 'hidden' }}>
+              <span style={{ alignSelf: 'center', fontSize: 12, fontWeight: 700, color: estAuj ? 'var(--or)' : 'var(--encre)' }}>{parse(j).getDate()}</span>
               {c.deux.slice(0, 2).map(puce('deux'))}
               {plus(c.deux.length - 2)}
               <span style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, minWidth: 0 }}>

@@ -14,10 +14,10 @@ export const SIGNE = { depense: -1, remboursement: -1, entree: 1, dette: 0 }
 
 // Bloc vert « Solde actuel » + 3 tuiles (Épargne, À recevoir, Dettes). Réutilisé sur l'accueil, sans anneau.
 export function CarteSolde({ r, anneau = null, style }) {
-  const titre = { fontFamily: 'var(--titre)', fontWeight: 800 }
+  const titre = { fontFamily: 'var(--titre)', fontWeight: 300 }
   const rond = (v) => euros(Math.round(Number(v) || 0)).replace(/,00\s/, ' ')
   return (
-    <section style={{ background: '#1F6F5C', color: '#fff', borderRadius: 28, padding: '22px 20px 20px', ...style }}>
+    <section className="carte" style={{ color: 'var(--encre)', padding: '20px 20px 18px', ...style }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ margin: 0, fontSize: 13, fontWeight: 600, opacity: 0.85 }}>Solde actuel</p>
@@ -26,7 +26,7 @@ export function CarteSolde({ r, anneau = null, style }) {
         {anneau}
       </div>
       <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-        {[['Épargne', r.epargne, '#DDEFE6', '#12463A'], ['À recevoir', r.a_recevoir, '#DBE6FF', '#1D3F9E'], ['Dettes', r.dettes, '#FFE4D5', '#8F2E08']].map(([n, v, f, e]) => (
+        {[['Épargne', r.epargne, 'var(--deux-bg)', 'var(--deux)'], ['À recevoir', r.a_recevoir, 'var(--arthur-bg)', 'var(--arthur)'], ['Dettes', r.dettes, 'var(--zoe-bg)', 'var(--zoe)']].map(([n, v, f, e]) => (
           <div key={n} style={{ background: f, color: e, borderRadius: 16, padding: 10 }}>
             <p style={{ margin: 0, fontSize: 11, fontWeight: 600 }}>{n}</p>
             <p style={{ margin: '2px 0 0', fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap' }}>{rond(v)}</p>
@@ -112,14 +112,14 @@ function BudgetArthur({ membre }) {
   const depenseMois = moisCourant.filter((o) => o.type === 'depense' && o.categorie !== 'Épargne').reduce((t, o) => t + Number(o.montant), 0)
   const pris = recuMois > 0 ? depenseMois / recuMois : null
   const rond = (v) => euros(Math.round(Number(v) || 0)).replace(/,00\s/, ' ')
-  const titre = { fontFamily: 'var(--titre)', fontWeight: 800 }
-  const bloc = (fond, encre) => ({ background: fond, color: encre, borderRadius: 28, padding: '18px 20px' })
+  const titre = { fontFamily: 'var(--titre)', fontWeight: 400 }
+  const bloc = (fond, encre) => ({ '--teinte': fond, color: encre })
   const totalEpargne = data.epargne.reduce((t, e) => t + Number(e.montant), 0)
-  const VERT = '#1F6F5C', MENTHE = '#DDEFE6', ENC_VERT = '#12463A', BLEU = '#DBE6FF', ENC_BLEU = '#14306F', ORANGE = '#FFE4D5', ENC_ORANGE = '#6E2307'
-  const tag = (o) => o.type === 'entree' ? [MENTHE, ENC_VERT] : o.categorie === 'Épargne' ? [MENTHE, ENC_VERT] : [`color-mix(in srgb, ${couleurCategorie(o.categorie)} 16%, white)`, '#1B1A18']
+  const VERT = 'var(--deux)', MENTHE = 'var(--deux-bg)', ENC_VERT = 'var(--deux)', BLEU = 'var(--arthur-bg)', ENC_BLEU = 'var(--arthur)', ORANGE = 'var(--zoe-bg)', ENC_ORANGE = 'var(--zoe)', RIEN = 'transparent', ENCRE = 'var(--encre)'
+  const tag = (o) => o.type === 'entree' ? [MENTHE, ENC_VERT] : o.categorie === 'Épargne' ? [MENTHE, ENC_VERT] : [`color-mix(in srgb, ${couleurCategorie(o.categorie)} 28%, transparent)`, 'var(--encre)']
   const dettes = data.dettes.filter((d) => Number(d.restant) > 0)
   const totalDettes = dettes.reduce((t, d) => t + Number(d.restant), 0)
-  const teintesDettes = ['#B23A0A', '#E0763F', '#F2A27A', '#F8C7AC', '#FBDCCB']
+  const teintesDettes = ['#F2A27A', '#E0763F', '#F8C7AC', '#C9653A', '#FBDCCB']
   const attenteTotal = vue.attente.reduce((t, o) => t + Number(o.montant), 0)
 
   return (
@@ -127,10 +127,10 @@ function BudgetArthur({ membre }) {
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
         <div>
           <a href="#/" className="retour"><Icone nom="gauche" taille={16} />Accueil</a>
-          <h1 style={{ ...titre, margin: '8px 0 0', fontSize: 44, letterSpacing: -1.5, lineHeight: 1 }}>Budget</h1>
+          <h1 style={{ ...titre, margin: '8px 0 0', fontSize: 42, fontWeight: 300, letterSpacing: -1.2, lineHeight: 1 }}>Budget</h1>
           {!membre.admin && <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--gris)' }}>Tenu par Arthur · lecture seule</p>}
         </div>
-        {membre.admin && <button type="button" className="btn" style={{ width: 'auto', minHeight: 44, padding: '0 16px', borderRadius: 22, background: '#1B1A18' }} onClick={() => setSaisie(true)}><Icone nom="plus" taille={16} />Saisir</button>}
+        {membre.admin && <button type="button" className="btn" style={{ width: 'auto', minHeight: 44, padding: '0 16px', borderRadius: 22 }} onClick={() => setSaisie(true)}><Icone nom="plus" taille={16} />Saisir</button>}
       </header>
 
       <CarteSolde r={r} anneau={
@@ -143,11 +143,11 @@ function BudgetArthur({ membre }) {
         } />
 
       {data.epargne.length > 0 && (
-        <section style={bloc(MENTHE, ENC_VERT)}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 style={{ ...titre, margin: 0, fontSize: 22 }}>Épargne</h2><span style={{ fontSize: 17, fontWeight: 700 }}>{euros(r.epargne)}</span></div>
+        <section className="carte bloc" style={bloc(MENTHE, ENC_VERT)}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Épargne</h2><span style={{ fontSize: 17, fontWeight: 700 }}>{euros(r.epargne)}</span></div>
           <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {data.epargne.map((e, i) => (
-              <div key={e.compte} style={{ flex: `${Math.round(Math.max(Number(e.montant) / (totalEpargne || 1), 0.2) * 100)} 1 70px`, background: i === 0 ? VERT : '#fff', color: i === 0 ? '#fff' : ENC_VERT, borderRadius: 14, padding: 10, minWidth: 0 }}>
+              <div key={e.compte} style={{ flex: `${Math.round(Math.max(Number(e.montant) / (totalEpargne || 1), 0.2) * 100)} 1 70px`, background: i === 0 ? VERT : 'var(--creux)', color: i === 0 ? 'var(--sur)' : ENC_VERT, borderRadius: 14, padding: 10, minWidth: 0 }}>
                 <p style={{ margin: 0, fontSize: 12 }}>{e.compte}</p><p style={{ margin: '2px 0 0', fontWeight: 700 }}>{euros(e.montant)}</p>
               </div>
             ))}
@@ -157,12 +157,12 @@ function BudgetArthur({ membre }) {
 
       <nav aria-label="Mois" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         <button type="button" className="puce" onClick={() => setMois(plusMois(mois, -1))} aria-label="Mois précédent"><Icone nom="gauche" taille={16} /></button>
-        <span aria-current="true" style={{ background: '#1B1A18', color: '#fff', borderRadius: 22, flex: 1, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 15 }}>{fmtMois(debut)}</span>
+        <span aria-current="true" style={{ background: 'var(--creux)', border: '1px solid var(--trait)', color: 'var(--encre)', borderRadius: 22, flex: 1, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 15 }}>{fmtMois(debut)}</span>
         <button type="button" className="puce" onClick={() => setMois(plusMois(mois, 1))} disabled={mois >= auj.slice(0, 7)} style={{ opacity: mois >= auj.slice(0, 7) ? 0.35 : 1 }} aria-label="Mois suivant"><Icone nom="droite" taille={16} /></button>
       </nav>
 
-      <section style={bloc('#fff', '#1B1A18')}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, paddingBottom: 12, borderBottom: '2px solid #1B1A18' }}>
+      <section className="carte bloc" style={bloc(RIEN, ENCRE)}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, paddingBottom: 12, borderBottom: '1px solid var(--trait)' }}>
           <div><p style={{ margin: 0, fontSize: 12, color: 'var(--gris)', fontWeight: 600 }}>Entrées</p><p style={{ ...titre, margin: '2px 0 0', fontSize: 26, color: VERT }}>{vue.entMois ? '+' : ''}{rond(vue.entMois)}</p></div>
           <div><p style={{ margin: 0, fontSize: 12, color: 'var(--gris)', fontWeight: 600 }}>Dépenses</p><p style={{ ...titre, margin: '2px 0 0', fontSize: 26 }}>{vue.totalDep ? '−' : ''}{rond(vue.totalDep)}</p></div>
         </div>
@@ -170,7 +170,7 @@ function BudgetArthur({ membre }) {
         {vue.duMois.map((o) => {
           const [f, e] = tag(o)
           return (
-            <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 50, borderBottom: '1px solid #EEEAE3' }}>
+            <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 50, borderBottom: '1px solid var(--gris-clair)' }}>
               <span style={{ fontSize: 12, color: 'var(--gris)', width: 38, flex: 'none', fontVariantNumeric: 'tabular-nums' }}>{o.jour.slice(8, 10)}/{o.jour.slice(5, 7)}</span>
               <span style={{ flex: 1, minWidth: 0, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.libelle || o.categorie}</span>
               <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 7px', borderRadius: 8, background: f, color: e, whiteSpace: 'nowrap' }}>{o.type === 'entree' ? 'Entrée' : o.categorie}</span>
@@ -180,8 +180,8 @@ function BudgetArthur({ membre }) {
         })}
       </section>
 
-      <section style={bloc('#fff', '#1B1A18')}>
-        <h2 style={{ ...titre, margin: '0 0 12px', fontSize: 22 }}>Où part l'argent</h2>
+      <section className="carte bloc" style={bloc(RIEN, ENCRE)}>
+        <h2 style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 600 }}>Où part l'argent</h2>
         {vue.parts.length === 0 ? <p className="vide">Aucune dépense ce mois-ci.</p> : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }} role="img" aria-label={vue.parts.map((p) => `${p.nom} ${euros(p.valeur)}`).join(', ')}>
             {[...vue.parts].sort((a, b) => b.valeur - a.valeur).map((p, i) => {
@@ -197,29 +197,29 @@ function BudgetArthur({ membre }) {
           </div>
         )}
       </section>
-      {vue.jauges.length > 0 && <section style={bloc('#fff', '#1B1A18')}>
-        <h2 style={{ ...titre, margin: '0 0 12px', fontSize: 22 }}>Budget prévu / dépensé</h2>
+      {vue.jauges.length > 0 && <section className="carte bloc" style={bloc(RIEN, ENCRE)}>
+        <h2 style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 600 }}>Budget prévu / dépensé</h2>
         <Jauges lignes={vue.jauges} />
       </section>}
 
       {data.charges.length > 0 && <TicketFixes charges={data.charges} ops={data.ops} mois={debut} onRegler={membre.admin ? (charge, op) => setReglement(op ? { op } : { charge, mois: debut }) : undefined} />}
 
       {vue.attente.length > 0 && (
-        <section style={bloc(BLEU, ENC_BLEU)}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 style={{ ...titre, margin: 0, fontSize: 22 }}>À recevoir</h2><span style={{ fontSize: 17, fontWeight: 700 }}>{rond(attenteTotal)}</span></div>
+        <section className="carte bloc" style={bloc(BLEU, ENC_BLEU)}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>À recevoir</h2><span style={{ fontSize: 17, fontWeight: 700 }}>{rond(attenteTotal)}</span></div>
           {vue.attente.map((o) => (
-            <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, borderBottom: '1px solid #BCD0FA' }}>
+            <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, borderBottom: '1px solid var(--gris-clair)' }}>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}><span style={{ fontSize: 15, fontWeight: 600 }}>{o.libelle || o.categorie}</span><span style={{ fontSize: 12 }}>{o.categorie} · depuis le {fmtCourt(o.jour)}</span></span>
               <strong style={{ whiteSpace: 'nowrap' }}>{rond(o.montant)}</strong>
-              {membre.admin && <button type="button" onClick={() => setReglement({ op: o })} style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: 0, background: '#1D4ED8', color: '#fff', fontWeight: 600, fontSize: 13 }}>Reçu</button>}
+              {membre.admin && <button type="button" onClick={() => setReglement({ op: o })} style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: 0, background: 'var(--encre)', color: 'var(--sur)', fontWeight: 600, fontSize: 13 }}>Reçu</button>}
             </div>
           ))}
         </section>
       )}
 
       {dettes.length > 0 && (
-        <section style={bloc(ORANGE, ENC_ORANGE)}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 style={{ ...titre, margin: 0, fontSize: 22 }}>Dettes</h2><span style={{ fontSize: 17, fontWeight: 700 }}>{euros(totalDettes)}</span></div>
+        <section className="carte bloc" style={bloc(ORANGE, ENC_ORANGE)}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Dettes</h2><span style={{ fontSize: 17, fontWeight: 700 }}>{euros(totalDettes)}</span></div>
           <div style={{ marginTop: 12, display: 'flex', height: 18, gap: 2, borderRadius: 9, overflow: 'hidden' }} role="img" aria-label={dettes.map((d) => `${d.nom} ${euros(d.restant)}`).join(', ')}>
             {dettes.map((d, i) => <div key={d.id} style={{ width: `${(Number(d.restant) / totalDettes) * 100}%`, background: teintesDettes[i % teintesDettes.length] }} />)}
           </div>
@@ -238,18 +238,18 @@ function BudgetArthur({ membre }) {
         </section>
       )}
 
-      <section style={{ ...bloc('#1B1A18', '#fff'), padding: '22px 20px' }}>
-        <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#CFC9BE' }}>Solde net prévu</p>
-        <p style={{ ...titre, margin: '2px 0 0', fontSize: 44, letterSpacing: -1.5, lineHeight: 1.05, color: Number(r.solde_a_venir) < 0 ? '#FFB4A8' : '#fff' }}>{euros(r.solde_a_venir)}</p>
-        <p style={{ margin: '8px 0 0', fontSize: 13, color: '#CFC9BE' }}>Solde + à recevoir − dettes − charges à venir</p>
+      <section className="carte bloc" style={{ ...bloc(RIEN, ENCRE), padding: '22px 20px' }}>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--gris)' }}>Solde net prévu</p>
+        <p style={{ ...titre, margin: '2px 0 0', fontSize: 42, fontWeight: 300, letterSpacing: -1.2, lineHeight: 1.05, color: Number(r.solde_a_venir) < 0 ? '#FFB4A8' : 'var(--encre)' }}>{euros(r.solde_a_venir)}</p>
+        <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--gris)' }}>Solde + à recevoir − dettes − charges à venir</p>
       </section>
 
-      <section style={bloc('#fff', '#1B1A18')}>
-        <h2 style={{ ...titre, margin: '0 0 12px', fontSize: 22 }}>Évolution du solde</h2>
+      <section className="carte bloc" style={bloc(RIEN, ENCRE)}>
+        <h2 style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 600 }}>Évolution du solde</h2>
         {vue.courbe.length > 1 ? <Courbe points={vue.courbe} libelle="Évolution du solde du compte" /> : <p className="vide">La courbe apparaît après le premier jour de suivi.</p>}
       </section>
-      <section style={bloc('#fff', '#1B1A18')}>
-        <h2 style={{ ...titre, margin: '0 0 12px', fontSize: 22 }}>Entrées et dépenses par mois</h2>
+      <section className="carte bloc" style={bloc(RIEN, ENCRE)}>
+        <h2 style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 600 }}>Entrées et dépenses par mois</h2>
         {vue.moisListe.some((m) => m.entrees || m.depenses) ? <BarresMois mois={vue.moisListe} /> : <p className="vide">Le graphique apparaît après tes premières opérations.</p>}
       </section>
       {reglement && <FormReglement {...reglement} onFermer={() => setReglement(null)} onFini={(t) => { setReglement(null); recharger(); toast(t) }} />}
@@ -266,9 +266,9 @@ function TicketFixes({ charges, ops = [], mois, onRegler }) {
   const lignes = [...charges.filter((c) => c.type === 'entree'), ...charges.filter((c) => c.type !== 'entree')]
   const mono = "ui-monospace, 'SF Mono', Menlo, monospace"
   return (
-    <section style={{ background: '#FFFDF7', border: '2px dashed #D8D2C7', borderRadius: 20, padding: '18px 18px', fontFamily: mono, fontSize: 13 }}>
+    <section className="carte" style={{ borderStyle: 'dashed', padding: '18px 18px', fontFamily: mono, fontSize: 13 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: 'var(--titre)' }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Ticket du mois</h2><span style={{ fontSize: 13, color: 'var(--gris)', fontFamily: 'Inter, sans-serif' }}>les fixes</span>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, fontFamily: 'var(--texte)' }}>Ticket du mois</h2><span style={{ fontSize: 13, color: 'var(--gris)', fontFamily: 'Inter, sans-serif' }}>les fixes</span>
       </div>
       {lignes.map((c) => {
         const entree = c.type === 'entree'
@@ -277,16 +277,16 @@ function TicketFixes({ charges, ops = [], mois, onRegler }) {
         return (
           <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 38, opacity: c.actif ? 1 : 0.4 }}>
             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '45%' }}>{entree ? c.libelle.toUpperCase() : c.libelle}</span>
-            <span style={{ flex: 1, minWidth: 8, borderBottom: '2px dotted #CFC9BE', transform: 'translateY(-4px)' }} />
-            <span style={{ fontWeight: 600, color: entree ? '#1F6F5C' : '#1B1A18', whiteSpace: 'nowrap' }}>{entree ? '+' : '−'}{Number(c.montant).toFixed(2).replace('.', ',')}</span>
-            {regle ? <span style={{ fontSize: 11, color: '#1F6F5C', fontWeight: 700, width: 48, textAlign: 'right' }}>✓ {op.jour.slice(8, 10)}/{op.jour.slice(5, 7)}</span>
-              : onRegler && c.actif ? <button type="button" onClick={() => onRegler(c, op)} style={{ width: 48, minHeight: 30, borderRadius: 15, border: '1px solid #1B1A18', background: entree ? '#1B1A18' : 'transparent', color: entree ? '#fff' : '#1B1A18', fontSize: 11, fontWeight: 700, fontFamily: 'Inter, sans-serif' }}>{entree ? 'Reçu' : 'Payé'}</button>
+            <span style={{ flex: 1, minWidth: 8, borderBottom: '2px dotted var(--trait)', transform: 'translateY(-4px)' }} />
+            <span style={{ fontWeight: 600, color: entree ? 'var(--deux)' : 'var(--encre)', whiteSpace: 'nowrap' }}>{entree ? '+' : '−'}{Number(c.montant).toFixed(2).replace('.', ',')}</span>
+            {regle ? <span style={{ fontSize: 11, color: 'var(--deux)', fontWeight: 700, width: 48, textAlign: 'right' }}>✓ {op.jour.slice(8, 10)}/{op.jour.slice(5, 7)}</span>
+              : onRegler && c.actif ? <button type="button" onClick={() => onRegler(c, op)} style={{ width: 48, minHeight: 30, borderRadius: 15, border: '1px solid var(--trait)', background: entree ? 'var(--encre)' : 'transparent', color: entree ? 'var(--sur)' : 'var(--encre)', fontSize: 11, fontWeight: 700, fontFamily: 'Inter, sans-serif' }}>{entree ? 'Reçu' : 'Payé'}</button>
               : <span style={{ width: 48 }} />}
           </div>
         )
       })}
-      <div style={{ marginTop: 8, paddingTop: 10, borderTop: '2px solid #1B1A18', display: 'flex', justifyContent: 'space-between', fontSize: 15, fontWeight: 600 }}>
-        <span>RESTE</span><span style={{ color: reste < 0 ? '#B42318' : undefined }}>{reste.toFixed(2).replace('.', ',')} €</span>
+      <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--trait)', display: 'flex', justifyContent: 'space-between', fontSize: 15, fontWeight: 600 }}>
+        <span>RESTE</span><span style={{ color: reste < 0 ? 'var(--rouge)' : undefined }}>{reste.toFixed(2).replace('.', ',')} €</span>
       </div>
     </section>
   )
@@ -314,7 +314,7 @@ export function CarteCharges({ charges, ops = [], mois, onModifier, onRegler }) 
     )
     return (
       <div className="ligne" key={c.id}>
-        <span style={{ width: 10, height: 10, borderRadius: 3, background: entree ? '#CFC9BE' : c.categorie === 'Épargne' ? '#1F6F5C' : couleurCategorie(c.categorie), flex: 'none', opacity: c.actif ? 1 : 0.35 }} />
+        <span style={{ width: 10, height: 10, borderRadius: 3, background: entree ? 'var(--gris)' : c.categorie === 'Épargne' ? 'var(--deux)' : couleurCategorie(c.categorie), flex: 'none', opacity: c.actif ? 1 : 0.35 }} />
         {onModifier
           ? <button type="button" className="corps" onClick={() => onModifier(c)} style={{ background: 'none', border: 0, padding: '6px 0', textAlign: 'left' }}><span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle} <Icone nom="crayon" taille={13} /></span>{infos}</button>
           : <div className="corps"><span style={{ fontSize: 15, color: c.actif ? undefined : 'var(--gris)' }}>{c.libelle}</span>{infos}</div>}

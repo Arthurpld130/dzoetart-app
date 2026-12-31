@@ -35,7 +35,7 @@ export default function Rappels() {
         <section className="carte pad" key={r.id} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 14px' }}>
           <button type="button" onClick={() => setEdition(r)} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4, background: 'none', border: 0, padding: 0, textAlign: 'left' }}>
             <span style={{ fontSize: 15, fontWeight: 600 }}>{r.titre}</span>
-            <span style={{ fontSize: 13, color: '#3F3B35' }}>{libelleFrequence(r)}</span>
+            <span style={{ fontSize: 13, color: 'var(--gris)' }}>{libelleFrequence(r)}</span>
             <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><Pastille pour={r.pour} deux="Les deux" /><span style={{ fontSize: 12, color: 'var(--gris)' }}>{canal(r)}</span></span>
           </button>
           <Interrupteur actif={r.actif} onChange={(v) => basculer(r, v)} label={`Activer ${r.titre}`} />

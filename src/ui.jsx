@@ -34,7 +34,7 @@ export function Pastille({ pour, deux }) {
 export function Case({ cochee, onClick, label }) {
   return (
     <button type="button" className={`case${cochee ? ' cochee' : ''}`} onClick={onClick} aria-pressed={cochee} aria-label={label}>
-      {cochee && <span style={{ color: '#fff', display: 'flex' }}><Icone nom="coche" taille={14} epaisseur={3} /></span>}
+      {cochee && <span style={{ color: 'var(--sur)', display: 'flex' }}><Icone nom="coche" taille={14} epaisseur={3} /></span>}
     </button>
   )
 }
