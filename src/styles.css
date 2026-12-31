@@ -3,7 +3,7 @@
 @font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; src: url('/polices/bricolage-grotesque-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Inter'; font-weight: 100 900; src: url('/polices/inter-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
 :root {
-  --fond-large: url('/fonds/aube-large.webp'); --fond-haut: url('/fonds/aube-haut.webp'); --voile: .1; --voile-plus: .4;
+  --fond-large: url('/fonds/vert-large.webp'); --fond-haut: url('/fonds/vert-haut.webp'); --voile: .1; --voile-plus: .4;
   --nuit: 7, 28, 22;
   --carte: rgba(12, 40, 32, .6); --creux: rgba(255, 255, 255, .09); --creux-2: rgba(255, 255, 255, .17); --fond: rgba(255, 255, 255, .1);
   --encre: #F3FFF8; --gris: #CBE3D7; --sur: #0D2A21;
