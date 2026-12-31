@@ -44,7 +44,9 @@ export default function Budget({ membre }) {
 
 function BudgetArthur({ membre }) {
   const toast = useToast()
-  const [mois, setMois] = useState(aujourdhui().slice(0, 7))
+  const [mois, setMoisBrut] = useState(aujourdhui().slice(0, 7))
+  const [toutVoir, setToutVoir] = useState(false)
+  const setMois = (m) => { setMoisBrut(m); setToutVoir(false) }
   const [reglement, setReglement] = useState(null)
   const [saisie, setSaisie] = useState(false)
   const { data, recharger } = useDonnees(async () => {
@@ -167,17 +169,22 @@ function BudgetArthur({ membre }) {
           <div><p style={{ margin: 0, fontSize: 12, color: 'var(--gris)', fontWeight: 600 }}>Dépenses</p><p style={{ ...titre, margin: '2px 0 0', fontSize: 26 }}>{vue.totalDep ? '−' : ''}{rond(vue.totalDep)}</p></div>
         </div>
         {vue.duMois.length === 0 && <p className="vide">Aucune opération ce mois-ci.</p>}
-        {vue.duMois.map((o) => {
+        {(toutVoir ? vue.duMois : vue.duMois.slice(0, 10)).map((o) => {
           const [f, e] = tag(o)
           return (
             <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 50, borderBottom: '1px solid var(--gris-clair)' }}>
               <span style={{ fontSize: 12, color: 'var(--gris)', width: 38, flex: 'none', fontVariantNumeric: 'tabular-nums' }}>{o.jour.slice(8, 10)}/{o.jour.slice(5, 7)}</span>
               <span style={{ flex: 1, minWidth: 0, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.libelle || o.categorie}</span>
-              <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 7px', borderRadius: 8, background: f, color: e, whiteSpace: 'nowrap' }}>{o.type === 'entree' ? 'Entrée' : o.categorie}</span>
+              <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 7px', borderRadius: 8, background: f, color: e, whiteSpace: 'nowrap', maxWidth: 96, overflow: 'hidden', textOverflow: 'ellipsis', flex: 'none' }}>{o.type === 'entree' ? 'Entrée' : o.categorie.replace(' / sorties', '').replace('Déplacements compétitions', 'Compétitions')}</span>
               <span style={{ fontWeight: 700, fontSize: 15, minWidth: 74, textAlign: 'right', color: SIGNE[o.type] > 0 ? VERT : undefined }}>{SIGNE[o.type] > 0 ? '+' : SIGNE[o.type] < 0 ? '−' : ''}{euros(o.montant)}</span>
             </div>
           )
         })}
+        {vue.duMois.length > 10 && (
+          <button type="button" className="btn secondaire" onClick={() => setToutVoir(!toutVoir)} aria-expanded={toutVoir} style={{ marginTop: 12, minHeight: 44, width: '100%' }}>
+            {toutVoir ? 'Voir moins' : `Voir plus (${vue.duMois.length - 10} de plus)`}
+          </button>
+        )}
       </section>
 
       <section className="carte bloc" style={bloc(RIEN, ENCRE)}>
