@@ -1,14 +1,14 @@
-/* Dzoetart — habillage « verre » : photo plein écran, panneaux translucides, grandes lettres fines, accent or.
+/* Dzoetart — habillage « verre » vert (31/12/2026) : photo plein écran teintée vert émeraude, panneaux translucides, grandes lettres fines, accent or.
    Pour changer le fond : remplacer les deux images de public/fonds/ (large pour le Mac, haute pour le téléphone). */
 @font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; src: url('/polices/bricolage-grotesque-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Inter'; font-weight: 100 900; src: url('/polices/inter-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
 :root {
   --fond-large: url('/fonds/aube-large.webp'); --fond-haut: url('/fonds/aube-haut.webp'); --voile: .1; --voile-plus: .4;
-  --nuit: 26, 16, 40;
-  --carte: rgba(36, 22, 50, .6); --creux: rgba(255, 255, 255, .09); --creux-2: rgba(255, 255, 255, .17); --fond: rgba(255, 255, 255, .1);
-  --encre: #FFF8F4; --gris: #E3D2DC; --sur: #2A1836;
-  --gris-clair: rgba(255, 228, 220, .17); --bord: rgba(255, 228, 220, .3); --trait: rgba(255, 228, 220, .24);
-  --vert: #FFF8F4; --or: #FFD08A;
+  --nuit: 7, 28, 22;
+  --carte: rgba(12, 40, 32, .6); --creux: rgba(255, 255, 255, .09); --creux-2: rgba(255, 255, 255, .17); --fond: rgba(255, 255, 255, .1);
+  --encre: #F3FFF8; --gris: #CBE3D7; --sur: #0D2A21;
+  --gris-clair: rgba(214, 255, 234, .17); --bord: rgba(214, 255, 234, .3); --trait: rgba(214, 255, 234, .24);
+  --vert: #F3FFF8; --or: #FFD08A;
   --arthur: #CBDDFF; --arthur-bg: rgba(130, 170, 255, .2);
   --zoe: #FFD3B8; --zoe-bg: rgba(255, 150, 95, .2);
   --deux: #B8F0D5; --deux-bg: rgba(95, 215, 160, .18);
@@ -19,11 +19,11 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { background: #1D1430; }
+html { background: #0A221B; }
 html, body { margin: 0; color: var(--encre); font-family: var(--texte); -webkit-text-size-adjust: 100%; }
 body { min-height: 100dvh; }
 body::before, body::after { content: ''; position: fixed; inset: 0; height: 100lvh; z-index: -2; pointer-events: none; }
-body::before { background: #1D1430 var(--fond-large) center / cover no-repeat; }
+body::before { background: #0A221B var(--fond-large) center / cover no-repeat; }
 body::after { z-index: -1; background: linear-gradient(180deg, rgba(var(--nuit), calc(var(--voile) + .3)) 0, rgba(var(--nuit), calc(var(--voile) + var(--voile-plus))) 320px, rgba(var(--nuit), calc(var(--voile) + var(--voile-plus) + .14)) 100%); }
 body[data-page=accueil] { --voile-plus: .06; }
 @media (orientation: portrait) { body::before { background-image: var(--fond-haut); } }
@@ -41,7 +41,7 @@ h1.titre { margin: 2px 0 0; font-family: var(--titre); font-weight: 300; font-si
 .retour { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font-size: 15px; font-weight: 500; text-decoration: none; color: var(--encre); background: none; border: 0; padding: 0; }
 
 /* Panneaux de verre et lignes */
-.carte, .sombre { background: linear-gradient(160deg, rgba(255, 214, 200, .13), rgba(255, 214, 200, 0) 46%), linear-gradient(var(--teinte, transparent), var(--teinte, transparent)), var(--carte); border: 1px solid var(--trait); border-radius: 22px; padding: 8px 16px; -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 18px 40px -24px rgba(16, 6, 26, .8); }
+.carte, .sombre { background: linear-gradient(160deg, rgba(200, 255, 225, .13), rgba(200, 255, 225, 0) 46%), linear-gradient(var(--teinte, transparent), var(--teinte, transparent)), var(--carte); border: 1px solid var(--trait); border-radius: 22px; padding: 8px 16px; -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 18px 40px -24px rgba(2, 14, 10, .8); }
 .carte.pad { padding: 16px; } .carte.bloc { padding: 18px 20px; }
 .carte h2 { margin: 8px 0 2px; } .carte.pad h2 { margin: 0; }
 .feuille .carte { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; background: var(--creux); }
@@ -73,7 +73,7 @@ h1.titre { margin: 2px 0 0; font-family: var(--titre); font-weight: 300; font-si
 .btn.secondaire, .btn.danger { background: var(--creux); color: var(--encre); border: 1px solid var(--trait); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); }
 .btn.danger { color: var(--rouge); }
 .btn-rond { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--encre); color: var(--sur); display: flex; align-items: center; justify-content: center; flex: none; }
-.case { width: 26px; height: 26px; border-radius: 50%; border: 1.7px solid rgba(255, 238, 232, .75); background: transparent; padding: 0; flex: none; display: flex; align-items: center; justify-content: center; position: relative; }
+.case { width: 26px; height: 26px; border-radius: 50%; border: 1.7px solid rgba(230, 255, 242, .75); background: transparent; padding: 0; flex: none; display: flex; align-items: center; justify-content: center; position: relative; }
 .case::after { content: ''; position: absolute; inset: -10px; }
 .case.cochee { background: var(--encre); border-color: var(--encre); }
 .icone-btn { width: 40px; height: 40px; border: 0; background: none; color: var(--encre); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; padding: 0; }
@@ -101,18 +101,18 @@ h1.titre { margin: 2px 0 0; font-family: var(--titre); font-weight: 300; font-si
 .champ > span { font-size: 13px; color: var(--gris); }
 .saisie { min-height: 48px; border-radius: 16px; border: 1px solid var(--trait); background: rgba(var(--nuit), .45); padding: 0 14px; font-size: 16px; width: 100%; }
 .saisie:focus { outline: none; border-color: var(--encre); }
-::placeholder { color: #CDB9C6; opacity: 1; }
+::placeholder { color: #A9C9BA; opacity: 1; }
 textarea.saisie { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .erreur { margin: 0; font-size: 14px; color: var(--rouge); }
 
 /* Feuille (panneau du bas) */
-.voile { position: fixed; inset: 0; background: rgba(12, 6, 20, .55); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
-.feuille { background: linear-gradient(180deg, rgba(150, 100, 120, .26), rgba(150, 100, 120, 0) 220px), rgba(38, 24, 52, .95); border: 1px solid var(--trait); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto; border-radius: 26px 26px 0 0; padding: 16px 20px calc(env(safe-area-inset-bottom) + 20px); display: flex; flex-direction: column; gap: 14px; }
+.voile { position: fixed; inset: 0; background: rgba(3, 14, 11, .55); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+.feuille { background: linear-gradient(180deg, rgba(90, 150, 120, .26), rgba(90, 150, 120, 0) 220px), rgba(14, 44, 35, .95); border: 1px solid var(--trait); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto; border-radius: 26px 26px 0 0; padding: 16px 20px calc(env(safe-area-inset-bottom) + 20px); display: flex; flex-direction: column; gap: 14px; }
 .feuille-tete { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
 .feuille-tete h2 { margin: 0; font-size: 17px; font-weight: 600; }
 
 /* Navigation : barre de verre flottante sur téléphone, menu à gauche sur Mac */
-.nav { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 40; max-width: 540px; margin: 0 auto; background: rgba(38, 24, 52, .82); border: 1px solid var(--trait); border-radius: 26px; -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 16px 34px -14px rgba(12, 4, 22, .8); }
+.nav { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 40; max-width: 540px; margin: 0 auto; background: rgba(14, 44, 35, .82); border: 1px solid var(--trait); border-radius: 26px; -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 16px 34px -14px rgba(2, 14, 10, .8); }
 .nav-in { height: 66px; padding: 5px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; font-size: 11px; color: var(--gris); border-radius: 21px; }
 .nav a[aria-current='page'] { color: var(--encre); background: var(--creux-2); font-weight: 600; }
@@ -122,7 +122,7 @@ textarea.saisie { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .ac { display: flex; flex-direction: column; }
 .ac-tete { position: relative; margin: calc(-1 * (env(safe-area-inset-top) + 20px)) -18px 0; height: calc(env(safe-area-inset-top) + 322px); }
 .ac-tete img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; -webkit-mask-image: linear-gradient(#000 48%, transparent 98%); mask-image: linear-gradient(#000 48%, transparent 98%); }
-.ac-tete .icone-btn { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 14px); right: 16px; width: 44px; height: 44px; background: rgba(38, 24, 52, .6); border: 1px solid var(--trait); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); }
+.ac-tete .icone-btn { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 14px); right: 16px; width: 44px; height: 44px; background: rgba(14, 44, 35, .6); border: 1px solid var(--trait); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); }
 .ac-salut { position: absolute; left: 0; right: 0; bottom: 0; padding: 90px 22px 20px; background: linear-gradient(transparent, rgba(var(--nuit), .74) 62%, rgba(var(--nuit), 0)); }
 .ac-salut p { margin: 0; font-size: 15px; font-weight: 500; }
 .ac-salut h1 { margin: 4px 0 0; font-family: var(--titre); font-weight: 300; font-size: clamp(40px, 11.6vw, 52px); letter-spacing: -1.6px; line-height: 1.02; }
@@ -180,7 +180,7 @@ textarea.saisie { padding: 12px 14px; min-height: 96px; resize: vertical; }
 
 /* ===== Mac : menu à gauche, blocs en colonnes ===== */
 @media (min-width: 960px) {
-  .nav { background: linear-gradient(170deg, rgba(255, 214, 200, .12), rgba(255, 214, 200, 0) 40%), rgba(38, 24, 52, .58); top: 14px; bottom: 14px; left: 14px; right: auto; width: 214px; margin: 0; padding: 20px 12px; border-radius: 28px; display: flex; flex-direction: column; gap: 18px; }
+  .nav { background: linear-gradient(170deg, rgba(200, 255, 225, .12), rgba(200, 255, 225, 0) 40%), rgba(14, 44, 35, .58); top: 14px; bottom: 14px; left: 14px; right: auto; width: 214px; margin: 0; padding: 20px 12px; border-radius: 28px; display: flex; flex-direction: column; gap: 18px; }
   .nav-marque { display: block; margin: 0; padding: 0 12px; font-family: var(--titre); font-size: 25px; font-weight: 400; letter-spacing: -.5px; }
   .nav-in { height: auto; padding: 0; display: flex; flex-direction: column; gap: 3px; }
   .nav a, .nav .nav-mac { display: flex; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0 12px; font-size: 15px; font-weight: 500; border-radius: 15px; color: var(--encre); }
@@ -194,7 +194,7 @@ textarea.saisie { padding: 12px 14px; min-height: 96px; resize: vertical; }
   .app > .seg { max-width: 460px; margin-inline: max(0px, calc((100% - 1180px) / 2)) auto; }
 
   .ac-tete { margin: 0 0 22px; height: auto; display: flex; align-items: center; gap: 24px; }
-  .ac-tete img { position: static; order: 2; margin-left: auto; width: 214px; height: 134px; border-radius: 24px; -webkit-mask: none; mask: none; border: 1px solid var(--trait); box-shadow: 0 18px 40px -20px rgba(16, 6, 26, .9); }
+  .ac-tete img { position: static; order: 2; margin-left: auto; width: 214px; height: 134px; border-radius: 24px; -webkit-mask: none; mask: none; border: 1px solid var(--trait); box-shadow: 0 18px 40px -20px rgba(2, 14, 10, .9); }
   .ac-salut { position: static; padding: 0; background: none; } .ac-salut p { font-size: 17px; } .ac-salut h1 { font-size: clamp(56px, 5.4vw, 74px); letter-spacing: -2.6px; }
   .ac-tete .icone-btn { position: static; order: 3; align-self: flex-start; }
   .ac-grille { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto 1fr auto; gap: 16px; align-items: start; }
@@ -209,7 +209,7 @@ textarea.saisie { padding: 12px 14px; min-height: 96px; resize: vertical; }
   .app[data-page=taches] > section, .app[data-page=courses] > section { grid-column: span 4; } .app[data-page=rappels] > section { grid-column: span 6; }
   /* Semaine de l'agenda en sept colonnes */
   .sj { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .sj-j { display: flex; flex-direction: column; gap: 10px; min-height: 420px; padding: 14px 10px; border: 1px solid var(--trait); border-radius: 22px; background: linear-gradient(160deg, rgba(255, 214, 200, .13), rgba(255, 214, 200, 0) 46%), var(--carte); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); }
+  .sj-j { display: flex; flex-direction: column; gap: 10px; min-height: 420px; padding: 14px 10px; border: 1px solid var(--trait); border-radius: 22px; background: linear-gradient(160deg, rgba(200, 255, 225, .13), rgba(200, 255, 225, 0) 46%), var(--carte); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); }
   .sj-j:last-child { border-bottom: 1px solid var(--trait); } .sj-j.auj { border-color: var(--or); }
   .sj-d { align-self: flex-start; background: none; display: flex; gap: 6px; align-items: baseline; padding: 0 4px; } .sj-d span { font-size: 15px; font-weight: 600; } .sj-d strong { font-size: 15px; } .sj-j.auj .sj-d { background: none; color: var(--or); }
   .sj-p { grid-template-columns: 1fr; }
@@ -218,5 +218,5 @@ textarea.saisie { padding: 12px 14px; min-height: 96px; resize: vertical; }
   .app[data-page=repas] > *, .app[data-page=admin] > * { max-width: 760px; margin-inline: 0 auto; }
 }
 @media (min-width: 1480px) { .app { padding-inline: 56px; } }
-@media (prefers-reduced-transparency: reduce) { :root { --carte: rgba(38, 24, 52, .94); --flou: none; } }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --carte: rgba(38, 24, 52, .9); } }
+@media (prefers-reduced-transparency: reduce) { :root { --carte: rgba(14, 44, 35, .94); --flou: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --carte: rgba(14, 44, 35, .9); } }

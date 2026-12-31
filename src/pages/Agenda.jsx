@@ -148,12 +148,12 @@ export default function Agenda({ membre }) {
       )}
       </>}
       {planif && <FormPlanning {...planif} onFermer={() => setPlanif(null)} onFini={() => { setPlanif(null); recharger() }} />}
-      {edition && <FormEvenement evt={edition} onFermer={() => setEdition(null)} onFini={() => { setEdition(null); recharger() }} />}
+      {edition && <FormEvenement key={edition.id || (edition.copie ? 'copie-' + edition.copie : 'nouveau')} evt={edition} onFermer={() => setEdition(null)} onFini={() => { setEdition(null); recharger() }} onDupliquer={(copie) => setEdition(copie)} />}
     </>
   )
 }
 
-function FormEvenement({ evt, onFermer, onFini }) {
+function FormEvenement({ evt, onFermer, onFini, onDupliquer }) {
   const toast = useToast()
   const [titre, setTitre] = useState(evt.titre || '')
   const [jour, setJour] = useState(evt.jour || aujourdhui())
@@ -165,6 +165,16 @@ function FormEvenement({ evt, onFermer, onFini }) {
   const finValide = !plusieurs || jourFin >= jour
   const sur1jour = !plusieurs || jourFin <= jour
   const heureValide = !heureFin || (heure && (!sur1jour || heureFin > heure))
+  // Copie : en changeant le jour, un événement sur plusieurs jours garde sa durée.
+  const duree = evt.jour_fin && evt.jour ? Math.round((parse(evt.jour_fin) - parse(evt.jour)) / 864e5) : 0
+  function changerJour(v) {
+    setJour(v)
+    if (evt.copie && plusieurs && duree > 0 && v) setJourFin(plusJours(v, duree))
+    else if (jourFin < v) setJourFin(v)
+  }
+  function dupliquer() {
+    onDupliquer({ titre: titre.trim() || evt.titre, jour, jour_fin: plusieurs && jourFin > jour ? jourFin : null, heure: heure ? heure + ':00' : null, heure_fin: heure && heureFin ? heureFin + ':00' : null, pour, copie: Date.now() })
+  }
   async function enregistrer(e) {
     e.preventDefault()
     const ligne = { titre: titre.trim(), jour, jour_fin: plusieurs && jourFin > jour ? jourFin : null, heure: heure || null, heure_fin: heure && heureFin ? heureFin : null, pour }
@@ -179,11 +189,12 @@ function FormEvenement({ evt, onFermer, onFini }) {
     try { ok(await sb.from('evenements').delete().eq('id', evt.id)); onFini() } catch (err) { toast(message(err)) }
   }
   return (
-    <Feuille titre={evt.id ? 'Modifier' : 'Ajouter à l\'agenda'} onFermer={onFermer}>
+    <Feuille titre={evt.id ? 'Modifier' : evt.copie ? 'Dupliquer' : 'Ajouter à l\'agenda'} onFermer={onFermer}>
       <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {evt.copie && <p style={{ margin: 0, padding: '10px 12px', borderRadius: 12, background: 'var(--creux)', fontSize: 14 }}>Copie de « {evt.titre} ». Choisis le nouveau jour, modifie si besoin, puis enregistre.</p>}
         <label className="champ"><span>Quoi</span><input className="saisie" value={titre} onChange={(e) => setTitre(e.target.value)} maxLength={200} placeholder="Ex. Dîner chez les parents" /></label>
         <div className="grille2">
-          <label className="champ"><span>{plusieurs ? 'Du' : 'Jour'}</span><input className="saisie" type="date" value={jour} onChange={(e) => { setJour(e.target.value); if (jourFin < e.target.value) setJourFin(e.target.value) }} required /></label>
+          <label className="champ"><span>{plusieurs ? 'Du' : 'Jour'}</span><input className="saisie" type="date" value={jour} onChange={(e) => changerJour(e.target.value)} required /></label>
           {plusieurs && <label className="champ"><span>Au (inclus)</span><input className="saisie" type="date" value={jourFin} min={jour} onChange={(e) => setJourFin(e.target.value)} required /></label>}
         </div>
         <div className="ligne" style={{ borderBottom: 0, minHeight: 44 }}>
@@ -200,6 +211,7 @@ function FormEvenement({ evt, onFermer, onFini }) {
         <div className="champ"><span>Pour qui</span><Segments label="Pour qui" options={[['arthur', 'Arthur'], ['zoe', 'Zoé'], ['deux', 'Les deux']]} valeur={pour} onChange={setPour} /></div>
         <p className="sous" style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>Il apparaîtra aussi dans le rappel du jour.</p>
         <button className="btn" disabled={!titre.trim() || !jour || !finValide || !heureValide}>Enregistrer</button>
+        {evt.id && <button type="button" className="btn secondaire" onClick={dupliquer}><Icone nom="copier" /> Dupliquer</button>}
         {evt.id && <button type="button" className="btn danger" onClick={supprimer}>Supprimer</button>}
       </form>
     </Feuille>
@@ -227,13 +239,26 @@ function FormPlanning({ qui, jour, p, onFermer, onFini }) {
   const [jusqua, setJusqua] = useState(jour)
   const periode = portee === 'jour' && statut !== 'normal'
   const erreur = [[d1, f1], [d2, f2]].some(([d, f]) => d && f && f <= d)
+  const [copieVers, setCopieVers] = useState(plusJours(jour, 1))
+  const valeursFormulaire = () => {
+    const vide = { matin: '', aprem: '', horaires: '', d1: null, f1: null, d2: null, f2: null }
+    return { ...vide, statut, ...(statut !== 'normal' ? {} : arthur
+      ? { matin: matin.trim(), aprem: aprem.trim(), d1: d1 || null, f1: f1 || null, d2: d2 || null, f2: f2 || null }
+      : { d1: d1 || null, f1: f1 || null, horaires: autre.trim() }) }
+  }
+  // Dupliquer : copie la journée telle qu'elle est dans le formulaire vers un autre jour (ce jour-là seulement).
+  async function dupliquer() {
+    if (erreur || !copieVers) return
+    try {
+      ok(await sb.from('planning_jour').upsert({ qui, jour: copieVers, ...valeursFormulaire() }))
+      toast(`Copié sur ${fmtCourt(copieVers)}`)
+      onFini()
+    } catch (err) { toast(message(err)) }
+  }
   async function enregistrer(e) {
     e.preventDefault()
     if (erreur) return
-    const vide = { matin: '', aprem: '', horaires: '', d1: null, f1: null, d2: null, f2: null }
-    const valeurs = { ...vide, statut, ...(statut !== 'normal' ? {} : arthur
-      ? { matin: matin.trim(), aprem: aprem.trim(), d1: d1 || null, f1: f1 || null, d2: d2 || null, f2: f2 || null }
-      : { d1: d1 || null, f1: f1 || null, horaires: autre.trim() }) }
+    const valeurs = valeursFormulaire()
     try {
       if (portee === 'jour') {
         const fin = periode && jusqua > jour ? jusqua : jour
@@ -279,6 +304,14 @@ function FormPlanning({ qui, jour, p, onFermer, onFini }) {
         )}
         <p style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>{statut === 'normal' ? 'Apparaît chaque matin dans la notification du jour et dans l\'agenda à ces heures.' : `La notification et l'agenda afficheront « ${statut === 'repos' ? 'Repos' : 'Vacances'} » ${portee === 'semaine' ? `tous les ${jourSemaine}s` : periode && jusqua > jour ? 'sur toute la période' : 'ce jour-là'}.`}</p>
         <button className="btn" disabled={erreur}>Enregistrer</button>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 12, borderTop: '1px solid var(--trait)' }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{arthur ? 'Dupliquer la séance' : 'Dupliquer la journée'}</span>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+            <input className="saisie" type="date" aria-label="Copier vers le" value={copieVers} onChange={(e) => setCopieVers(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+            <button type="button" className="btn secondaire" onClick={dupliquer} disabled={erreur || !copieVers} style={{ flex: 'none', width: 'auto', paddingInline: 16 }}><Icone nom="copier" /> Dupliquer</button>
+          </div>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>Copie ce qui est affiché ci-dessus sur ce jour-là seulement. Le planning du jour choisi est remplacé.</p>
+        </div>
       </form>
     </Feuille>
   )
