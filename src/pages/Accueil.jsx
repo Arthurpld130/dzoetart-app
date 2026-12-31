@@ -100,7 +100,7 @@ export default function Accueil({ membre }) {
   return (
     <div className="ac">
       <header className="ac-tete">
-        <img src="/photo.jpg" alt="Arthur et Zoé" />
+        <img src="/photo-couple.jpg" alt="Arthur et Zoé" />
         <div className="ac-salut">
           <p>{fmtJourMaj(jour)}</p>
           <h1>{h >= 18 || h < 4 ? 'Bonsoir' : 'Bonjour'}, {membre.prenom}</h1>
