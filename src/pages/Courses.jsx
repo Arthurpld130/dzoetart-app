@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
-import { Icone, Case, EnTete, useToast } from '../ui.jsx'
+import { Icone, Case, EnTete, OngletsCuisine, useToast } from '../ui.jsx'
 
 const RAYONS = ['Viande', 'Épicerie', 'Légumes', 'Fruits', 'Frais', 'Surgelés', 'Boissons', 'Maison', 'Autre']
 
@@ -40,6 +40,7 @@ export default function Courses({ membre }) {
   return (
     <>
       <EnTete surtitre={`Partagée avec ${autre} · ${aAcheter} à acheter`} titre="Courses" />
+      <OngletsCuisine valeur="courses" />
       <form onSubmit={ajouter} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', gap: 8 }}>
           <label style={{ flex: 1 }}><span className="sr" style={{ position: 'absolute', left: -9999 }}>Article</span>

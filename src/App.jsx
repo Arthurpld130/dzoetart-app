@@ -12,7 +12,7 @@ import Rappels from './pages/Rappels.jsx'
 import Admin from './pages/Admin.jsx'
 
 const PAGES = { '': Accueil, agenda: Agenda, taches: Taches, repas: Repas, courses: Courses, budget: Budget, rappels: Rappels, admin: Admin }
-const NAV = [['', 'accueil', 'Accueil'], ['agenda', 'agenda', 'Agenda'], ['repas', 'repas', 'Repas'], ['courses', 'courses', 'Courses'], ['taches', 'taches', 'Tâches'], ['budget', 'budget', 'Budget']]
+const NAV = [['', 'accueil', 'Accueil'], ['agenda', 'agenda', 'Agenda'], ['repas', 'repas', 'Repas'], ['taches', 'taches', 'Tâches'], ['budget', 'budget', 'Budget']]
 
 // Sur Mac, le menu de gauche montre aussi les pages ouvertes depuis l'accueil sur téléphone.
 const EN_PLUS = [['rappels', 'rappels', 'Rappels'], ['admin', 'cadenas', 'Admin']]
@@ -61,10 +61,10 @@ export default function App() {
         <p className="nav-marque">Dzoetart</p>
         <div className="nav-in">
           {NAV.map(([r, ic, l]) => (
-            <a key={r} href={`#/${r}`} aria-current={route === r ? 'page' : undefined}><Icone nom={ic} epaisseur={1.7} /><span>{l}</span></a>
+            <a key={r} href={`#/${r}`} aria-current={route === r || (r === 'repas' && route === 'courses') ? 'page' : undefined}><Icone nom={ic} epaisseur={1.7} /><span>{l}</span></a>
           ))}
           {EN_PLUS.filter(([r]) => r !== 'admin' || membre.admin).map(([r, ic, l]) => (
-            <a key={r} className="nav-mac" href={`#/${r}`} aria-current={route === r ? 'page' : undefined}><Icone nom={ic} epaisseur={1.7} /><span>{l}</span></a>
+            <a key={r} className="nav-mac" href={`#/${r}`} aria-current={route === r || (r === 'repas' && route === 'courses') ? 'page' : undefined}><Icone nom={ic} epaisseur={1.7} /><span>{l}</span></a>
           ))}
         </div>
       </nav>

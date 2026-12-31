@@ -56,6 +56,11 @@ export function Segments({ options, valeur, onChange, label }) {
   )
 }
 
+// Repas et Courses : un seul onglet de la barre du bas, deux vues.
+export function OngletsCuisine({ valeur }) {
+  return <Segments label="Repas ou courses" valeur={valeur} onChange={(v) => { location.hash = '#/' + v }} options={[['repas', 'Repas'], ['courses', 'Courses']]} />
+}
+
 export function Puces({ options, valeur, onChange, label }) {
   return (
     <div className="puces" role="group" aria-label={label}>
