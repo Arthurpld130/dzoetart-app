@@ -175,6 +175,9 @@ textarea.saisie { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .chargement { min-height: 100dvh; display: flex; align-items: center; justify-content: center; color: var(--gris); }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 92px); transform: translateX(-50%); z-index: 60; background: var(--encre); color: var(--sur); padding: 11px 18px; border-radius: 999px; font-size: 14px; font-weight: 500; max-width: calc(100% - 40px); }
 
+/* Tablette et fenêtre moyenne : la photo va d'un bord à l'autre */
+@media (min-width: 561px) and (max-width: 959px) { body { overflow-x: clip; } .ac-tete { margin-inline: calc(50% - 50vw); height: calc(env(safe-area-inset-top) + 400px); } .ac-tete img { object-position: center 8%; } .ac-salut { max-width: 560px; margin-inline: auto; } .ac-tete::after { content: ''; position: absolute; inset: auto 0 0; height: 210px; background: linear-gradient(transparent, rgba(var(--nuit), .6) 60%, transparent); z-index: 0; } .ac-salut { z-index: 1; background: none; } }
+
 /* ===== Mac : menu à gauche, blocs en colonnes ===== */
 @media (min-width: 960px) {
   .nav { background: linear-gradient(170deg, rgba(255, 214, 200, .12), rgba(255, 214, 200, 0) 40%), rgba(38, 24, 52, .58); top: 14px; bottom: 14px; left: 14px; right: auto; width: 214px; margin: 0; padding: 20px 12px; border-radius: 28px; display: flex; flex-direction: column; gap: 18px; }
