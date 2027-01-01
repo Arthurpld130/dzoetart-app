@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, lundiDe, semaine, parse, JOURS_COURTS, fmtCourt } from '../lib/dates.js'
-import { Icone, EnTete, Feuille, OngletsCuisine, useToast } from '../ui.jsx'
+import { Icone, EnTete, Feuille, OngletsCuisine, Segments, useToast } from '../ui.jsx'
 import { IDEES_PLATS } from '../lib/idees-plats.js'
+
+export const LIEUX = ['Cabinet', 'Cube', 'Extérieur', 'Maison']
+const QUI = [['deux', 'Arthur et Zoé'], ['arthur', 'Juste Arthur'], ['zoe', 'Juste Zoé']]
+// Texte des lieux d'un repas : « Maison » ensemble, « Arthur : Cube · Zoé : Cabinet » séparés.
+export const texteLieux = (r) => !r ? '' : (r.qui || 'deux') === 'deux' ? (r.lieu || '')
+  : [r.lieu_arthur && `Arthur : ${r.lieu_arthur}`, r.lieu_zoe && `Zoé : ${r.lieu_zoe}`].filter(Boolean).join(' · ')
 
 
 export default function Repas() {
@@ -20,7 +26,8 @@ export default function Repas() {
     return { repas, plats }
   }, [lundi], ['repas', 'plats'])
 
-  const plat = (j, m) => data?.repas.find((r) => r.jour === j && r.moment === m)?.plat
+  const ligne = (j, m) => data?.repas.find((r) => r.jour === j && r.moment === m)
+  const plat = (j, m) => ligne(j, m)?.plat
   const connus = new Set((data?.plats || []).map((p) => p.nom.toLowerCase()))
   const idees = IDEES_PLATS.filter((p) => !connus.has(p.nom.toLowerCase()))
 
@@ -40,10 +47,10 @@ export default function Repas() {
     try {
       const vides = jours.flatMap((j) => ['midi', 'soir'].filter((m) => !plat(j, m)).map((m) => ({ jour: j, moment: m })))
       if (!vides.length) { toast('Tous les repas de la semaine sont déjà choisis.'); return }
-      const dejaPris = new Set((data.repas || []).map((r) => r.plat.toLowerCase()))
+      const dejaPris = new Set((data.repas || []).filter((r) => r.plat).map((r) => r.plat.toLowerCase()))
       const reserve = [...data.plats, ...idees].filter((p) => !dejaPris.has(p.nom.toLowerCase()))
       for (let k = reserve.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [reserve[k], reserve[r]] = [reserve[r], reserve[k]] }
-      const choix = vides.map((v, n) => ({ ...v, plat: reserve[n % reserve.length].nom }))
+      const choix = vides.map((v, n) => ({ ...v, plat: reserve[n % reserve.length].nom, qui: 'deux', lieu: 'Maison' }))
       const nouveaux = idees.filter((p) => choix.some((c) => c.plat === p.nom))
       if (nouveaux.length) ok(await sb.from('plats').upsert(nouveaux, { onConflict: 'nom', ignoreDuplicates: true }))
       ok(await sb.from('repas').upsert(choix))
@@ -66,10 +73,15 @@ export default function Repas() {
             <span style={{ width: 34, fontWeight: 600, fontSize: 14, paddingTop: 10 }}>{JOURS_COURTS[i]}<br /><span style={{ fontWeight: 400, color: 'var(--gris)', fontSize: 12 }}>{parse(j).getDate()}</span></span>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
               {['midi', 'soir'].map((m) => (
-                <button key={m} type="button" onClick={() => setEdition({ jour: j, moment: m, plat: plat(j, m) || '' })}
-                  style={{ display: 'flex', gap: 10, fontSize: 14, background: 'none', border: 0, padding: '6px 0', textAlign: 'left', minHeight: 36, alignItems: 'center' }}>
-                  <span style={{ width: 34, color: 'var(--gris)', fontSize: 12 }}>{m === 'midi' ? 'Midi' : 'Soir'}</span>
-                  <span style={{ color: plat(j, m) ? 'var(--encre)' : 'var(--vert)', fontWeight: plat(j, m) ? 400 : 600 }}>{plat(j, m) || '+ Choisir un plat'}</span>
+                <button key={m} type="button" onClick={() => setEdition({ jour: j, moment: m, existe: Boolean(ligne(j, m)), ...(ligne(j, m) || {}) })}
+                  style={{ display: 'flex', gap: 10, fontSize: 14, background: 'none', border: 0, padding: '6px 0', textAlign: 'left', minHeight: 36, alignItems: 'center', color: 'inherit' }}>
+                  <span style={{ width: 34, flex: 'none', color: 'var(--gris)', fontSize: 12 }}>{m === 'midi' ? 'Midi' : 'Soir'}</span>
+                  {ligne(j, m) ? (
+                    <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                      <span style={{ color: 'var(--encre)' }}>{plat(j, m) || texteLieux(ligne(j, m))}{plat(j, m) && (ligne(j, m).qui || 'deux') !== 'deux' && <span style={{ color: 'var(--gris)' }}> ({ligne(j, m).qui === 'arthur' ? 'Arthur' : 'Zoé'})</span>}</span>
+                      {plat(j, m) && texteLieux(ligne(j, m)) && <span style={{ fontSize: 12, color: 'var(--gris)' }}>{texteLieux(ligne(j, m))}</span>}
+                    </span>
+                  ) : <span style={{ color: 'var(--vert)', fontWeight: 600 }}>+ Choisir</span>}
                 </button>
               ))}
             </div>
@@ -97,35 +109,59 @@ export default function Repas() {
 
 function FormRepas({ repas, plats: mesPlats, onFermer, onFini }) {
   const toast = useToast()
-  const [nom, setNom] = useState(repas.plat)
+  const [qui, setQui] = useState(repas.qui || 'deux')
+  const [lieu, setLieu] = useState(repas.lieu || (repas.existe ? '' : 'Maison'))
+  const [lieuA, setLieuA] = useState(repas.lieu_arthur || '')
+  const [lieuZ, setLieuZ] = useState(repas.lieu_zoe || '')
+  const [nom, setNom] = useState(repas.plat || '')
   const plats = [...mesPlats, ...IDEES_PLATS.filter((i) => !mesPlats.some((p) => p.nom.toLowerCase() === i.nom.toLowerCase()))]
+  const ensemble = qui === 'deux'
+  const valide = nom.trim() || (ensemble ? lieu : lieuA || lieuZ)
 
   async function enregistrer(e) {
     e.preventDefault()
+    if (!valide) return
     const n = nom.trim()
     try {
-      ok(await sb.from('repas').upsert({ jour: repas.jour, moment: repas.moment, plat: n }))
+      ok(await sb.from('repas').upsert({ jour: repas.jour, moment: repas.moment, plat: n || null, qui,
+        lieu: ensemble ? lieu || null : null, lieu_arthur: ensemble ? null : lieuA || null, lieu_zoe: ensemble ? null : lieuZ || null }))
       // Le plat rejoint « mes plats » pour le retrouver la prochaine fois (rien n'est ajouté aux courses).
-      if (!mesPlats.some((p) => p.nom.toLowerCase() === n.toLowerCase())) ok(await sb.from('plats').upsert({ nom: n }, { onConflict: 'nom', ignoreDuplicates: true }))
+      if (n && !mesPlats.some((p) => p.nom.toLowerCase() === n.toLowerCase())) ok(await sb.from('plats').upsert({ nom: n }, { onConflict: 'nom', ignoreDuplicates: true }))
       onFini()
     } catch (err) { toast(message(err)) }
   }
   async function vider() {
     try { ok(await sb.from('repas').delete().eq('jour', repas.jour).eq('moment', repas.moment)); onFini() } catch (err) { toast(message(err)) }
   }
+  const choixLieu = (valeur, changer, label) => (
+    <div className="puces" role="group" aria-label={label}>
+      {LIEUX.map((l) => <button type="button" key={l} className="puce" aria-pressed={valeur === l} onClick={() => changer(valeur === l ? '' : l)}>{l}</button>)}
+    </div>
+  )
 
   return (
     <Feuille titre={`${repas.moment === 'midi' ? 'Midi' : 'Soir'} · ${fmtCourt(repas.jour)}`} onFermer={onFermer}>
-      <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <label className="champ"><span>Plat</span>
-          <input className="saisie" list="plats-connus" value={nom} onChange={(e) => setNom(e.target.value)} maxLength={120} placeholder="Ex. Pâtes bolognaise" autoFocus={!repas.plat} />
+      <form onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="champ"><span>Qui mange ?</span>
+          <Segments label="Qui mange" valeur={qui} onChange={setQui} options={QUI} />
+        </div>
+        {ensemble ? (
+          <div className="champ"><span>Où ?</span>{choixLieu(lieu, setLieu, 'Lieu')}</div>
+        ) : (
+          <>
+            <div className="champ"><span>Arthur : où ?</span>{choixLieu(lieuA, setLieuA, 'Lieu d\'Arthur')}</div>
+            <div className="champ"><span>Zoé : où ?</span>{choixLieu(lieuZ, setLieuZ, 'Lieu de Zoé')}</div>
+          </>
+        )}
+        <label className="champ"><span>{ensemble ? 'Plat (facultatif)' : `Plat de ${qui === 'arthur' ? 'Arthur' : 'Zoé'} (facultatif)`}</span>
+          <input className="saisie" list="plats-connus" value={nom} onChange={(e) => setNom(e.target.value)} maxLength={120} placeholder="Ex. Pâtes bolognaise" />
           <datalist id="plats-connus">{plats.map((p) => <option key={p.nom} value={p.nom} />)}</datalist>
         </label>
-        <div className="puces" style={{ maxHeight: 220, overflowY: 'auto' }}>
-          {plats.map((p) => <button type="button" key={p.nom} className="puce" aria-pressed={p.nom === nom} onClick={() => setNom(p.nom)}>{p.nom}</button>)}
+        <div className="puces" style={{ maxHeight: 180, overflowY: 'auto' }}>
+          {plats.map((p) => <button type="button" key={p.nom} className="puce" aria-pressed={p.nom === nom} onClick={() => setNom(p.nom === nom ? '' : p.nom)}>{p.nom}</button>)}
         </div>
-        <button className="btn" disabled={!nom.trim()}>Enregistrer</button>
-        {repas.plat && <button type="button" className="btn danger" onClick={vider}>Retirer ce repas</button>}
+        <button className="btn" disabled={!valide}>Enregistrer</button>
+        {repas.existe && <button type="button" className="btn danger" onClick={vider}>Retirer ce repas</button>}
       </form>
     </Feuille>
   )

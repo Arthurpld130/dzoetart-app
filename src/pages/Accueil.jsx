@@ -3,6 +3,7 @@ import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, lundiDe, semaine, parse, JOURS_COURTS, fmtJourMaj, tombeLe, isoDow, couvre, heureEvt } from '../lib/dates.js'
 import { Icone, Case, Pastille, useToast } from '../ui.jsx'
 import { CarteSolde } from './Budget.jsx'
+import { texteLieux } from './Repas.jsx'
 import { blocsArt, blocsZoe, hhmm, texteArt, texteZoe, insecable } from './AgendaSemaine.jsx'
 
 export function tachesDuJour(taches, faites, jour) {
@@ -76,7 +77,7 @@ export default function Accueil({ membre }) {
     }
     for (const [moment, min] of [['midi', 750], ['soir', 1170]]) {
       const r = data.repas.find((x) => x.moment === moment)
-      if (r?.plat) fil.push({ k: 'r' + moment, min, titre: r.plat, sous: moment === 'midi' ? 'Midi' : 'Soir', couleur: COULEUR.repas, lien: '#/repas' })
+      if (r) fil.push({ k: 'r' + moment, min, titre: r.plat || texteLieux(r), sous: [moment === 'midi' ? 'Midi' : 'Soir', r.plat && texteLieux(r)].filter(Boolean).join(' · '), couleur: COULEUR.repas, lien: '#/repas' })
     }
     fil.sort((a, b) => a.min - b.min)
   }

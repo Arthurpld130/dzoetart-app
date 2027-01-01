@@ -3,6 +3,7 @@ import { sb, ok, useDonnees, message } from '../lib/api.js'
 import { aujourdhui, plusJours, lundiDe, semaine, parse, isoDow, JOURS, JOURS_COURTS, fmtJourMaj, fmtMois, fmtHeure, fmtCourt, tombeLe, couvre, heureEvt } from '../lib/dates.js'
 import { Icone, EnTete, Feuille, Segments, Interrupteur, useToast, nomPour } from '../ui.jsx'
 import AgendaMois from './AgendaMois.jsx'
+import { texteLieux } from './Repas.jsx'
 import AgendaSemaine, { plages, enMin, hhmm, texteArt, texteZoe, blocsArt, blocsZoe } from './AgendaSemaine.jsx'
 
 const COULEURS = { tache: 'var(--deux)', repas: 'var(--or)', evenement: 'var(--arthur)', rappel: '#C9B4FF' }
@@ -56,7 +57,7 @@ export default function Agenda({ membre }) {
     }
     for (const m of ['midi', 'soir']) {
       const r = data.repas.find((x) => x.jour === j && x.moment === m)
-      if (r) out.push({ k: 'm' + m, heure: m === 'midi' ? '12:30' : '19:30', type: 'repas', titre: r.plat, sous: `Repas du ${m}` })
+      if (r) out.push({ k: 'm' + m, heure: m === 'midi' ? '12:30' : '19:30', type: 'repas', titre: r.plat || texteLieux(r), sous: [`Repas du ${m}`, r.plat && texteLieux(r)].filter(Boolean).join(' · ') })
     }
     return out.sort((a, b) => (a.heure || '00:00').localeCompare(b.heure || '00:00'))
   }
