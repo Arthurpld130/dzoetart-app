@@ -10,6 +10,7 @@ export default function Repas() {
   const [lundi, setLundi] = useState(lundiDe(aujourdhui()))
   const [edition, setEdition] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  const [gestion, setGestion] = useState(false)
   const jours = semaine(lundi)
   const { data, recharger } = useDonnees(async () => {
     const [repas, plats] = await Promise.all([
@@ -17,7 +18,7 @@ export default function Repas() {
       sb.from('plats').select('*').order('nom').then(ok),
     ])
     return { repas, plats }
-  }, [lundi], ['repas'])
+  }, [lundi], ['repas', 'plats'])
 
   const plat = (j, m) => data?.repas.find((r) => r.jour === j && r.moment === m)?.plat
   const connus = new Set((data?.plats || []).map((p) => p.nom.toLowerCase()))
@@ -77,6 +78,7 @@ export default function Repas() {
       </section>
       <button className="btn" onClick={proposerSemaine} disabled={!data || occupe}><Icone nom="repas" taille={18} />Proposer les repas vides de la semaine</button>
 
+      <button className="btn secondaire" onClick={() => setGestion(true)} disabled={!data}><Icone nom="crayon" taille={18} />Mes plats{data ? ` (${data.plats.length})` : ''} · ajouter, modifier</button>
       {data && idees.length > 0 && (
         <section className="carte" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
@@ -87,6 +89,7 @@ export default function Repas() {
           <button className="btn secondaire" onClick={ajouterIdees} disabled={occupe}>Ajouter ces {idees.length} plats à mes plats</button>
         </section>
       )}
+      {gestion && data && <MesPlats plats={data.plats} onFermer={() => setGestion(false)} onChange={recharger} />}
       {edition && data && <FormRepas repas={edition} plats={data.plats} onFermer={() => setEdition(null)} onFini={() => { setEdition(null); recharger() }} />}
     </>
   )
@@ -124,6 +127,75 @@ function FormRepas({ repas, plats: mesPlats, onFermer, onFini }) {
         <button className="btn" disabled={!nom.trim()}>Enregistrer</button>
         {repas.plat && <button type="button" className="btn danger" onClick={vider}>Retirer ce repas</button>}
       </form>
+    </Feuille>
+  )
+}
+
+// Mes plats : la liste des plats proposés quand on choisit un repas. Ajouter, renommer, supprimer.
+function MesPlats({ plats, onFermer, onChange }) {
+  const toast = useToast()
+  const [nouveau, setNouveau] = useState('')
+  const [edite, setEdite] = useState(null) // { ancien, nom }
+  const [occupe, setOccupe] = useState(false)
+  const existe = (n, sauf) => plats.some((p) => p.nom.toLowerCase() === n.toLowerCase() && p.nom !== sauf)
+
+  async function ajouter(e) {
+    e.preventDefault()
+    const n = nouveau.trim()
+    if (!n) return
+    if (existe(n)) { toast(`« ${n} » est déjà dans tes plats`); return }
+    setOccupe(true)
+    try { ok(await sb.from('plats').insert({ nom: n })); setNouveau(''); onChange() } catch (err) { toast(message(err)) } finally { setOccupe(false) }
+  }
+  async function renommer(e) {
+    e.preventDefault()
+    const n = edite.nom.trim()
+    if (!n || n === edite.ancien) { setEdite(null); return }
+    if (existe(n, edite.ancien)) { toast(`« ${n} » est déjà dans tes plats`); return }
+    setOccupe(true)
+    try {
+      ok(await sb.from('plats').update({ nom: n }).eq('nom', edite.ancien))
+      // Les repas à venir qui portaient l'ancien nom prennent le nouveau.
+      ok(await sb.from('repas').update({ plat: n }).eq('plat', edite.ancien).gte('jour', aujourdhui()))
+      setEdite(null); onChange()
+    } catch (err) { toast(message(err)) } finally { setOccupe(false) }
+  }
+  async function supprimer(nom) {
+    if (!confirm(`Retirer « ${nom} » de tes plats ? Les repas déjà planifiés ne changent pas.`)) return
+    try { ok(await sb.from('plats').delete().eq('nom', nom)); onChange() } catch (err) { toast(message(err)) }
+  }
+
+  return (
+    <Feuille titre="Mes plats" onFermer={onFermer}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={ajouter} style={{ display: 'flex', gap: 8 }}>
+          <label style={{ flex: 1 }}><span style={{ position: 'absolute', left: -9999 }}>Nouveau plat</span>
+            <input className="saisie" value={nouveau} onChange={(e) => setNouveau(e.target.value)} maxLength={120} placeholder="Nouveau plat, ex. Lasagnes" />
+          </label>
+          <button className="btn" disabled={!nouveau.trim() || occupe} style={{ width: 'auto', flex: 'none', paddingInline: 18 }}>Ajouter</button>
+        </form>
+        {plats.length === 0 ? <p style={{ margin: 0, color: 'var(--gris)', fontSize: 14 }}>Aucun plat pour l'instant.</p> : (
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {plats.map((p, i) => (
+              <div key={p.nom} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 48, borderTop: i ? '1px solid var(--trait)' : 0 }}>
+                {edite?.ancien === p.nom ? (
+                  <form onSubmit={renommer} style={{ display: 'flex', gap: 8, flex: 1 }}>
+                    <input className="saisie" value={edite.nom} onChange={(e) => setEdite({ ...edite, nom: e.target.value })} maxLength={120} autoFocus aria-label={`Nouveau nom pour ${p.nom}`} style={{ flex: 1, minWidth: 0 }} />
+                    <button className="btn" disabled={!edite.nom.trim() || occupe} style={{ width: 'auto', flex: 'none', paddingInline: 14 }}>OK</button>
+                  </form>
+                ) : (
+                  <>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 15 }}>{p.nom}</span>
+                    <button type="button" className="lien-btn" onClick={() => setEdite({ ancien: p.nom, nom: p.nom })} style={{ minHeight: 40, padding: '0 8px' }}>Modifier</button>
+                    <button type="button" className="icone-btn" aria-label={`Supprimer ${p.nom}`} onClick={() => supprimer(p.nom)}><Icone nom="croix" taille={16} /></button>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--gris)' }}>Renommer un plat met aussi à jour les repas à venir qui le portent.</p>
+      </div>
     </Feuille>
   )
 }
